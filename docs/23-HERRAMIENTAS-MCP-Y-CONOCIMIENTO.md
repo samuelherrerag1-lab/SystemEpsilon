@@ -39,9 +39,9 @@ Se pueden añadir herramientas propias en `.opencode/tools/*.ts` (p. ej. consult
 | `config/opencode-runtime.json` (Context7 + Playwright **habilitados**, Memory off) | ✅ |
 | **Context7 para `epsilon-planner`/`epsilon-builder`** | ✅ (se inyecta solo en runs de plan/build) |
 | **Playwright MCP** | ✅ habilitado en el runtime config |
-| **Self-QA de navegador** (`POST /api/builds/:runId/browser-qa`) | ✅ (Playwright si está instalado; fallback HTTP) |
-| **Indexador de código interno** (`GET /api/vault/graph?includeCode=true`) | ✅ símbolos del proyecto en el Vault |
-| `GET /api/tools` (catálogo + conectividad) | ✅ |
+| **Self-QA de navegador** (`POST /api/builds/:runId/browser-qa`) | ✅ (Playwright real; Chromium instalado; fallback HTTP) |
+| **Indexador de código interno** (símbolos + **llamadas/imports/herencia**) | ✅ símbolos del proyecto en el Vault |
+| `GET /api/tools` (catálogo + conectividad) + **modal de herramientas** en la UI | ✅ |
 | UI para activar/desactivar MCP | ⏳ futuro |
 | `codebase-memory-mcp` (grafo de código externo) | ⏳ alternativa al indexador interno |
 

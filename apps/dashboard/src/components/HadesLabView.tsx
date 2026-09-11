@@ -7,6 +7,7 @@ interface Props {
   qaReports: QaReport[];
   busy: boolean;
   canVerify: boolean;
+  hasRun: boolean;
   onReaudit: () => void;
   onApproveQa: (id: string) => void;
   onRejectQa: (id: string) => void;
@@ -21,7 +22,7 @@ const DIMS: Array<{ key: keyof QualityGateResult['dimensions']; label: string; c
   { key: 'accessibility', label: 'Accesibilidad', color: 'text-teal-400' },
 ];
 
-export function HadesLabView({ gate, qaReports, busy, canVerify, onReaudit, onApproveQa, onRejectQa, onExecuteQa, onBrowserQa }: Props) {
+export function HadesLabView({ gate, qaReports, busy, canVerify, hasRun, onReaudit, onApproveQa, onRejectQa, onExecuteQa, onBrowserQa }: Props) {
   const [url, setUrl] = useState('http://localhost:5174');
   return (
     <div className="app-view view-enter absolute inset-0 overflow-y-auto p-4 md:p-8">
@@ -75,7 +76,7 @@ export function HadesLabView({ gate, qaReports, busy, canVerify, onReaudit, onAp
           />
           <button
             onClick={() => onBrowserQa(url)}
-            disabled={busy || !canVerify || url.trim().length === 0}
+            disabled={busy || !hasRun || url.trim().length === 0}
             className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition disabled:opacity-50"
           >
             Browser QA

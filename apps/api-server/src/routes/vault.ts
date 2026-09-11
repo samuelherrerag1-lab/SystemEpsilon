@@ -193,6 +193,25 @@ export function vaultRoutes(ctx: AppContext): Hono {
     c.json(await buildGraph(ctx, c.req.query('projectId'), c.req.query('includeCode') === 'true')),
   );
 
+  // Solo el grafo de código (símbolos + llamadas + imports + herencia).
+  app.get('/vault/code', async (c) => {
+    const projectId = c.req.query('projectId');
+    const projects = (await ctx.repo.listProjects()).filter((p) => !projectId || p.id === projectId);
+    const nodes: VaultNode[] = [];
+    const edges: VaultEdge[] = [];
+    const stats = { files: 0, symbols: 0, calls: 0, imports: 0 };
+    for (const project of projects) {
+      const idx = indexCode(project.rootPath, project.id);
+      nodes.push(...idx.nodes);
+      edges.push(...idx.edges);
+      stats.files += idx.fileCount;
+      stats.symbols += idx.symbolCount;
+      stats.calls += idx.callEdges;
+      stats.imports += idx.importEdges;
+    }
+    return c.json({ nodes, edges, stats, generatedAt: new Date().toISOString() });
+  });
+
   // Búsqueda por texto sobre el grafo (label/subtitle/meta), rankeada.
   app.get('/vault/search', async (c) => {
     const q = (c.req.query('q') ?? '').trim().toLowerCase();

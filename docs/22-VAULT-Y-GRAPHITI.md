@@ -53,6 +53,7 @@ plan ─ejecuta→ run
 | **Búsqueda semántica** (embeddings locales) | `GET /api/vault/semantic?q=&projectId=` | ✅ (Ollama `nomic-embed-text` con fallback hash determinista keyless) |
 | **Export Obsidian** (notas markdown) | `GET /api/vault/export?projectId=` | ✅ |
 | **Nodos de código** (funciones/clases/interfaces) | `GET /api/vault/graph?includeCode=true` | ✅ (indexador interno keyless) |
+| **Relaciones de código** (define / **calls** / **imports** / extends) | `GET /api/vault/code?projectId=` | ✅ (77 archivos · 275 símbolos · 100 llamadas · 95 imports en el repo propio) |
 | Edición de notas markdown del vault | — | ⏳ futuro |
 
 > **Keyless:** todo el grafo se deriva de Postgres local; sin servicios externos.

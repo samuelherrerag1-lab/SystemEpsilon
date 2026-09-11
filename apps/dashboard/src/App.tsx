@@ -23,8 +23,9 @@ import { WorktreeDrawer } from './components/WorktreeDrawer.js';
 import { ModelsModal } from './components/ModelsModal.js';
 import { SpecModal } from './components/SpecModal.js';
 import { CommandPalette, type CommandAction } from './components/CommandPalette.js';
+import { ToolsModal } from './components/ToolsModal.js';
 
-type ModalKind = 'models' | 'spec' | 'cmd' | null;
+type ModalKind = 'models' | 'spec' | 'cmd' | 'tools' | null;
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -307,12 +308,14 @@ export default function App() {
         modelLabel={modelLabel}
         onOpenModels={() => setModal('models')}
         onOpenCmd={() => setModal('cmd')}
+        onOpenTools={() => setModal('tools')}
         hadesHealthy={Boolean(meta?.hades.healthy)}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
       />
 
       <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+        <h1 className="sr-only">SystemEpsilon — Consola de Dirección de Software</h1>
         <TopBar
           project={project}
           sessionTitle={sessionTitle}
@@ -352,7 +355,7 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div className="flex-1 relative overflow-hidden">
+          <main className="flex-1 relative overflow-hidden" aria-label="Contenido principal">
             {view === 'conductor' && (
               <ConductorView
                 messages={messages}
@@ -380,6 +383,7 @@ export default function App() {
                 qaReports={qaReports}
                 busy={busy}
                 canVerify={Boolean(runId) && run?.phase === 'completed'}
+                hasRun={Boolean(runId)}
                 onReaudit={gate && !gate.passed ? autoheal : verify}
                 onApproveQa={approveQa}
                 onRejectQa={rejectQa}
@@ -387,7 +391,7 @@ export default function App() {
                 onBrowserQa={browserQa}
               />
             )}
-          </div>
+          </main>
         )}
       </div>
 
@@ -395,6 +399,7 @@ export default function App() {
 
       <ModelsModal open={modal === 'models'} onClose={() => setModal(null)} roles={roles} modelOptions={modelOptions} onBind={bindRole} />
       <SpecModal open={modal === 'spec'} onClose={() => setModal(null)} markdown={specMarkdown} />
+      <ToolsModal open={modal === 'tools'} onClose={() => setModal(null)} />
       <CommandPalette open={modal === 'cmd'} onClose={() => setModal(null)} actions={actions} />
     </div>
   );

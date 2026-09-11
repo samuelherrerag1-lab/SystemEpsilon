@@ -23,6 +23,7 @@ interface Props {
   modelLabel: string;
   onOpenModels: () => void;
   onOpenCmd: () => void;
+  onOpenTools: () => void;
   hadesHealthy: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
@@ -65,6 +66,7 @@ export function Sidebar({
   modelLabel,
   onOpenModels,
   onOpenCmd,
+  onOpenTools,
   hadesHealthy,
   mobileOpen,
   onCloseMobile,
@@ -178,9 +180,14 @@ export function Sidebar({
               <span className={`w-2 h-2 rounded-full ${hadesHealthy ? 'bg-emerald-400' : 'bg-amber-400'}`} />
               <span>Hades QA :8787</span>
             </span>
-            <button onClick={onOpenCmd} className="hover:text-white transition">
-              ⌘K
-            </button>
+            <span className="flex items-center space-x-2">
+              <button onClick={onOpenTools} className="hover:text-white transition" title="Herramientas & MCP">
+                herramientas
+              </button>
+              <button onClick={onOpenCmd} className="hover:text-white transition">
+                ⌘K
+              </button>
+            </span>
           </div>
         </div>
       </aside>

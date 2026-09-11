@@ -45,6 +45,7 @@ components/
 ├── WorktreeDrawer.tsx    # worktrees activos
 ├── ModelsModal.tsx       # registro de modelos y hot-swap (keyless)
 ├── SpecModal.tsx         # especificación completa
+├── ToolsModal.tsx        # catálogo de herramientas/MCP (GET /api/tools)
 └── CommandPalette.tsx    # ⌘K / Ctrl+K de acciones y navegación
 ```
 
