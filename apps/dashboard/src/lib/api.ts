@@ -71,7 +71,8 @@ export const api = {
   setRole: (role: string, body: { providerId: string; modelId: string; agent?: string }) =>
     req<RoleBinding>(`/roles/${role}`, { method: 'PUT', body: JSON.stringify(body) }),
   getModels: () => req<{ providers: Array<{ id: string; label: string; models: Array<{ modelId: string }> }> }>('/models'),
-  getVault: (projectId?: string) => req<VaultGraph>(`/vault/graph${projectId ? `?projectId=${projectId}` : ''}`),
+  getVault: (projectId?: string, includeCode?: boolean) =>
+    req<VaultGraph>(`/vault/graph?${projectId ? `projectId=${projectId}&` : ''}${includeCode ? 'includeCode=true' : ''}`),
   searchVault: (q: string, projectId?: string) =>
     req<Array<{ node: VaultGraph['nodes'][number]; score: number }>>(
       `/vault/search?q=${encodeURIComponent(q)}${projectId ? `&projectId=${projectId}` : ''}`,
@@ -89,6 +90,14 @@ export const api = {
       `/vault/semantic?q=${encodeURIComponent(q)}${projectId ? `&projectId=${projectId}` : ''}`,
     ),
   exportVaultUrl: (projectId?: string) => `${BASE}/vault/export${projectId ? `?projectId=${projectId}` : ''}`,
+  browserQa: (runId: string, url: string) =>
+    req<QualityGateResult>(`/builds/${runId}/browser-qa`, { method: 'POST', body: JSON.stringify({ url }) }),
+  getTools: () =>
+    req<{
+      mcpEnabled: boolean;
+      connectivity: { npm: boolean };
+      catalog: Array<{ id: string; label: string; kind: string; keyless: boolean; purpose: string }>;
+    }>('/tools'),
 };
 
 export function buildStreamUrl(runId: string): string {

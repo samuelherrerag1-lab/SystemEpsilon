@@ -1,4 +1,5 @@
-import { ShieldCheck, RefreshCw, Check, X, Play } from 'lucide-react';
+import { useState } from 'react';
+import { ShieldCheck, RefreshCw, Check, X, Play, Globe } from 'lucide-react';
 import type { QaReport, QualityGateResult } from '@epsilon/contracts';
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
   onApproveQa: (id: string) => void;
   onRejectQa: (id: string) => void;
   onExecuteQa: (id: string) => void;
+  onBrowserQa: (url: string) => void;
 }
 
 const DIMS: Array<{ key: keyof QualityGateResult['dimensions']; label: string; color: string }> = [
@@ -19,7 +21,8 @@ const DIMS: Array<{ key: keyof QualityGateResult['dimensions']; label: string; c
   { key: 'accessibility', label: 'Accesibilidad', color: 'text-teal-400' },
 ];
 
-export function HadesLabView({ gate, qaReports, busy, canVerify, onReaudit, onApproveQa, onRejectQa, onExecuteQa }: Props) {
+export function HadesLabView({ gate, qaReports, busy, canVerify, onReaudit, onApproveQa, onRejectQa, onExecuteQa, onBrowserQa }: Props) {
+  const [url, setUrl] = useState('http://localhost:5174');
   return (
     <div className="app-view view-enter absolute inset-0 overflow-y-auto p-4 md:p-8">
       <div className="max-w-4xl w-full mx-auto space-y-6">
@@ -61,6 +64,23 @@ export function HadesLabView({ gate, qaReports, busy, canVerify, onReaudit, onAp
             ))}
           </div>
         )}
+
+        <div className="p-3 rounded-2xl bg-app-card border-subtle flex items-center gap-2">
+          <Globe className="w-4 h-4 text-cyan-400 shrink-0" />
+          <input
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="http://localhost:5174"
+            className="bg-transparent text-xs text-white placeholder-app-subtle flex-1 outline-none font-mono"
+          />
+          <button
+            onClick={() => onBrowserQa(url)}
+            disabled={busy || !canVerify || url.trim().length === 0}
+            className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition disabled:opacity-50"
+          >
+            Browser QA
+          </button>
+        </div>
 
         {gate && gate.findings.length > 0 && (
           <div className="space-y-2 text-xs">

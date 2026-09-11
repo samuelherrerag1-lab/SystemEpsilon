@@ -12,6 +12,7 @@ import { buildRoutes } from './routes/builds.js';
 import { modelRoutes } from './routes/models.js';
 import { qaRoutes } from './routes/qa.js';
 import { vaultRoutes } from './routes/vault.js';
+import { toolRoutes } from './routes/tools.js';
 
 async function seedRoles(ctx: AppContext): Promise<void> {
   for (const role of AgentRoleSchema.options) {
@@ -38,6 +39,7 @@ async function main(): Promise<void> {
   api.route('/', modelRoutes(ctx));
   api.route('/', qaRoutes(ctx));
   api.route('/', vaultRoutes(ctx));
+  api.route('/', toolRoutes(ctx));
   app.route('/api', api);
 
   app.onError((err, c) => {

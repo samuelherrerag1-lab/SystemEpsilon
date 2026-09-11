@@ -285,6 +285,12 @@ export const CertifyRequestSchema = z.object({
 });
 export type CertifyRequest = z.infer<typeof CertifyRequestSchema>;
 
+export const BrowserQaRequestSchema = z.object({
+  url: z.string().url(),
+  threshold: z.number().min(0).max(100).optional(),
+});
+export type BrowserQaRequest = z.infer<typeof BrowserQaRequestSchema>;
+
 // ── Proveedores y roles (hot-swap, keyless) ──────────────────────────
 
 export const AgentRoleSchema = z.enum(['architect', 'planner', 'builder', 'verifier', 'documenter']);
@@ -384,6 +390,7 @@ export const VaultNodeTypeSchema = z.enum([
   'file',
   'decision',
   'episode',
+  'code',
 ]);
 export type VaultNodeType = z.infer<typeof VaultNodeTypeSchema>;
 

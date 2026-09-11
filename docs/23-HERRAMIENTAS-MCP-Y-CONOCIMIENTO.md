@@ -36,16 +36,20 @@ Se pueden añadir herramientas propias en `.opencode/tools/*.ts` (p. ej. consult
 | Capacidad | Estado |
 |---|---|
 | Inyección de `OPENCODE_CONFIG` (MCP/plugins) | ✅ implementada (opt-in) |
-| `config/opencode-runtime.json` (Context7, Memory) | ✅ (deshabilitados por defecto) |
-| Agentes `epsilon-*` accesibles en el target | ✅ (`OPENCODE_CONFIG_DIR`) |
-| UI para activar/desactivar MCP | ⏳ futuro (ajustes en dashboard) |
-| Ingesta del grafo de código al Vault (`codebase-memory-mcp`) | ⏳ futuro |
+| `config/opencode-runtime.json` (Context7 + Playwright **habilitados**, Memory off) | ✅ |
+| **Context7 para `epsilon-planner`/`epsilon-builder`** | ✅ (se inyecta solo en runs de plan/build) |
+| **Playwright MCP** | ✅ habilitado en el runtime config |
+| **Self-QA de navegador** (`POST /api/builds/:runId/browser-qa`) | ✅ (Playwright si está instalado; fallback HTTP) |
+| **Indexador de código interno** (`GET /api/vault/graph?includeCode=true`) | ✅ símbolos del proyecto en el Vault |
+| `GET /api/tools` (catálogo + conectividad) | ✅ |
+| UI para activar/desactivar MCP | ⏳ futuro |
+| `codebase-memory-mcp` (grafo de código externo) | ⏳ alternativa al indexador interno |
 
-## 5. Recomendaciones
+## 5. Recomendaciones (implementadas)
 
-1. Activar **Context7** para `epsilon-planner` y `epsilon-builder` (docs vivas) cuando haya red.
-2. Activar **Filesystem** scoped al proyecto objetivo si el agente debe leer fuera del worktree (raro; el worktree ya basta).
-3. Explorar **codebase-memory-mcp** para poblar el **Vault** con nodos de código real (funciones/clases), llevando Graphiti más allá de la metadata de Epsilon.
+1. **Context7** activado para `epsilon-planner`/`epsilon-builder` cuando `OPENCODE_ENABLE_MCP=true` (docs vivas, keyless).
+2. **Playwright MCP** habilitado + endpoint de **self-QA de navegador** con fallback HTTP (no rompe si no hay navegador).
+3. **Indexador de código interno** que puebla el **Vault** con funciones/clases/interfaces reales del proyecto (alternativa keyless y offline a `codebase-memory-mcp`).
 
 > Todo lo anterior respeta la **Ley 1**: por defecto keyless; si una herramienta requiere clave (GitHub/Brave), se configura **dentro de OpenCode**, no en Epsilon.
 

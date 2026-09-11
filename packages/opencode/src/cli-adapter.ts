@@ -79,10 +79,10 @@ export class OpencodeCliAdapter
     return this.exe.bin;
   }
 
-  private spawnEnv(): NodeJS.ProcessEnv {
+  private spawnEnv(useMcp = false): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = { ...process.env, OPENCODE: '1' };
     if (this.options.configDir) env.OPENCODE_CONFIG_DIR = this.options.configDir;
-    if (this.options.runtimeConfig) env.OPENCODE_CONFIG = this.options.runtimeConfig;
+    if (useMcp && this.options.runtimeConfig) env.OPENCODE_CONFIG = this.options.runtimeConfig;
     return env;
   }
 
@@ -91,13 +91,13 @@ export class OpencodeCliAdapter
     return process.env.OPENCODE_AUTO === 'true' ? ['--auto'] : [];
   }
 
-  private run(args: string[], cwd: string, onLine?: (line: string) => void): Promise<RunResult> {
+  private run(args: string[], cwd: string, onLine?: (line: string) => void, useMcp = false): Promise<RunResult> {
     return new Promise((resolve, reject) => {
       const child = spawn(this.bin, args, {
         cwd,
         shell: this.exe.shell,
         windowsHide: true,
-        env: this.spawnEnv(),
+        env: this.spawnEnv(useMcp),
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       const stdout: string[] = [];
@@ -161,7 +161,7 @@ export class OpencodeCliAdapter
       } catch {
         texts.push(line);
       }
-    });
+    }, true);
     if (code !== 0) throw new Error(`OpenCode plan terminó con código ${code}`);
     const raw = texts.join('\n').trim();
     const draft = parsePlan(raw);
@@ -188,7 +188,7 @@ export class OpencodeCliAdapter
         sink(normalized);
         seq += 1;
       }
-    });
+    }, true);
     sink({ runId: input.runId, seq, type: 'done', at: new Date().toISOString() } as StreamEvent);
     return { modifiedFiles: [...modified], exitCode: code };
   }

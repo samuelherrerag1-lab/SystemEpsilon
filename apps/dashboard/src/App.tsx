@@ -236,6 +236,12 @@ export default function App() {
 
   const abort = () => guard(async () => { if (runId) await api.abortRun(runId); });
 
+  const browserQa = (url: string) =>
+    guard(async () => {
+      if (!runId) return;
+      setGate(await api.browserQa(runId, url));
+    });
+
   const approveQa = (id: string) => guard(async () => { await api.approveQa(id); await loadQa(); });
   const rejectQa = (id: string) => guard(async () => { await api.rejectQa(id); await loadQa(); });
   const executeQa = (id: string) =>
@@ -378,6 +384,7 @@ export default function App() {
                 onApproveQa={approveQa}
                 onRejectQa={rejectQa}
                 onExecuteQa={executeQa}
+                onBrowserQa={browserQa}
               />
             )}
           </div>

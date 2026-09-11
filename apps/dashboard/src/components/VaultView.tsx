@@ -27,9 +27,10 @@ const TYPE_COLOR: Record<string, string> = {
   file: '#38bdf8',
   decision: '#a3e635',
   episode: '#94a3b8',
+  code: '#c084fc',
 };
 
-const FILTERS = ['all', 'project', 'session', 'episode', 'spec', 'plan', 'step', 'run', 'gate', 'qa', 'file'] as const;
+const FILTERS = ['all', 'project', 'session', 'episode', 'spec', 'plan', 'step', 'run', 'gate', 'qa', 'file', 'code'] as const;
 type Filter = (typeof FILTERS)[number];
 
 type Insights = 'none' | 'timeline' | 'communities';
@@ -47,6 +48,7 @@ export function VaultView({ projectId }: Props) {
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<'text' | 'semantic'>('text');
+  const [includeCode, setIncludeCode] = useState(false);
   const [embedSource, setEmbedSource] = useState('');
   const [results, setResults] = useState<Array<{ node: VaultNode; score: number }>>([]);
   const [insights, setInsights] = useState<Insights>('none');
@@ -56,7 +58,7 @@ export function VaultView({ projectId }: Props) {
   const load = useCallback(async () => {
     setBusy(true);
     try {
-      const g = await api.getVault(projectId);
+      const g = await api.getVault(projectId, includeCode);
       const degree = new Map<string, number>();
       for (const e of g.edges) {
         degree.set(e.from, (degree.get(e.from) ?? 0) + 1);
@@ -79,7 +81,7 @@ export function VaultView({ projectId }: Props) {
     } finally {
       setBusy(false);
     }
-  }, [projectId]);
+  }, [projectId, includeCode]);
 
   useEffect(() => {
     void load();
@@ -300,6 +302,13 @@ export function VaultView({ projectId }: Props) {
               {mode === 'semantic' ? `sem:${embedSource || '…'}` : 'texto'}
             </button>
           </div>
+          <button
+            onClick={() => setIncludeCode((v) => !v)}
+            className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${includeCode ? 'bg-indigo-900/50 text-indigo-200' : 'text-app-subtle hover:text-white'}`}
+            title="Incluir nodos de código (símbolos del proyecto)"
+          >
+            código
+          </button>
           <a
             href={api.exportVaultUrl(projectId)}
             download="epsilon-vault.md"

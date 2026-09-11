@@ -9,13 +9,14 @@ import type {
 } from '@epsilon/contracts';
 import type { AppContext } from '../context.js';
 import { cosine, embedText } from '../usecases/embedding.js';
+import { indexCode } from '../usecases/code-indexer.js';
 
 /**
  * Vault / Graphiti (docs/22). Grafo de conocimiento temporal derivado de las
  * entidades de Epsilon: proyecto → sesión → episodios → spec → plan → pasos →
  * archivos → runs → gate/QA. Incluye búsqueda, timeline y comunidades.
  */
-async function buildGraph(ctx: AppContext, projectId?: string): Promise<VaultGraph> {
+async function buildGraph(ctx: AppContext, projectId?: string, includeCode = false): Promise<VaultGraph> {
   const nodes: VaultNode[] = [];
   const edges: VaultEdge[] = [];
   const seen = new Set<string>();
@@ -171,13 +172,26 @@ async function buildGraph(ctx: AppContext, projectId?: string): Promise<VaultGra
     if (report.projectId) link(`project:${report.projectId}`, `qa:${report.id}`, 'recibe QA', report.createdAt);
   }
 
+  // Índice de código real (opcional): funciones/clases/interfaces por archivo.
+  if (includeCode) {
+    for (const project of projects) {
+      const index = indexCode(project.rootPath, project.id);
+      for (const node of index.nodes) add(node);
+      for (const edge of index.edges) {
+        if (!edges.some((e) => e.id === edge.id)) edges.push(edge);
+      }
+    }
+  }
+
   return { nodes, edges, generatedAt: new Date().toISOString() };
 }
 
 export function vaultRoutes(ctx: AppContext): Hono {
   const app = new Hono();
 
-  app.get('/vault/graph', async (c) => c.json(await buildGraph(ctx, c.req.query('projectId'))));
+  app.get('/vault/graph', async (c) =>
+    c.json(await buildGraph(ctx, c.req.query('projectId'), c.req.query('includeCode') === 'true')),
+  );
 
   // Búsqueda por texto sobre el grafo (label/subtitle/meta), rankeada.
   app.get('/vault/search', async (c) => {

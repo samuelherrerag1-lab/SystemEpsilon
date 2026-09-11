@@ -3,6 +3,7 @@ import { streamSSE } from 'hono/streaming';
 import { zValidator } from '@hono/zod-validator';
 import { randomUUID } from 'node:crypto';
 import {
+  BrowserQaRequestSchema,
   CertifyRequestSchema,
   ExecuteBuildRequestSchema,
   VerifyRequestSchema,
@@ -14,6 +15,7 @@ import type { ModelRef } from '@epsilon/opencode';
 import { runAgentBuild } from '../usecases/build-exec.js';
 import { runHealLoop } from '../usecases/heal-loop.js';
 import { resolveModel } from '../usecases/model-resolver.js';
+import { runBrowserQa } from '../usecases/browser-qa.js';
 
 function buildPrompt(
   planSummary: string,
@@ -196,6 +198,16 @@ export function buildRoutes(ctx: AppContext): Hono {
     const gate = await ctx.repo.getGate(c.req.param('runId'));
     if (!gate) return c.json({ error: 'not_found', message: 'Sin resultado de compuerta' }, 404);
     return c.json(gate);
+  });
+
+  /** Self-QA de navegador (Playwright si está; fallback HTTP). */
+  app.post('/builds/:runId/browser-qa', zValidator('json', BrowserQaRequestSchema), async (c) => {
+    const run = await ctx.repo.getRun(c.req.param('runId'));
+    if (!run) return c.json({ error: 'not_found', message: 'Run no encontrado' }, 404);
+    const { url, threshold } = c.req.valid('json');
+    const gate = await runBrowserQa({ runId: run.runId, url, threshold: threshold ?? ctx.config.quality.threshold });
+    await ctx.repo.saveGate(gate);
+    return c.json(gate, 202);
   });
 
   return app;
