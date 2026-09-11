@@ -23,6 +23,8 @@ export class MemoryStore {
   readonly runs = new Map<string, AgentRun>();
   readonly gates = new Map<string, QualityGateResult>();
   readonly roles = new Map<string, RoleBinding>();
+  /** Mapea sessionId de Epsilon → session id de OpenCode (para continuidad del Arquitecto). */
+  readonly opencodeSessions = new Map<string, string>();
 
   now(): string {
     return new Date().toISOString();

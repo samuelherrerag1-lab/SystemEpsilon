@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FolderPlus, LoaderCircle } from 'lucide-react';
 import type { ChatMessage, ExecutionPlan, Project, QualityGateResult, StreamEvent } from '@epsilon/contracts';
-import { api, buildStreamUrl, type Meta } from './lib/api.js';
+import { api, buildStreamUrl, chatStream, type Meta } from './lib/api.js';
 import { StatusBar } from './components/StatusBar.js';
 import { ArchitectChat } from './components/ArchitectChat.js';
 import { PlanViewer } from './components/PlanViewer.js';
@@ -18,6 +18,7 @@ export default function App() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [phase, setPhase] = useState('DISCOVERY');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [streamingText, setStreamingText] = useState('');
   const [specReady, setSpecReady] = useState(false);
   const [plan, setPlan] = useState<ExecutionPlan | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
@@ -52,10 +53,16 @@ export default function App() {
   const send = (text: string) =>
     guard(async () => {
       if (!sessionId) return;
-      const res = await api.chat(sessionId, text);
-      setMessages((prev) => [...prev, res.userMessage, res.architectMessage]);
-      setPhase(res.phase);
-      if (res.architectMessage.specCandidate) setSpecReady(true);
+      setStreamingText('');
+      await chatStream(sessionId, text, {
+        onToken: (t) => setStreamingText((prev) => prev + t),
+        onDone: (payload) => {
+          setMessages((prev) => [...prev, payload.userMessage, payload.architectMessage]);
+          setPhase(payload.phase);
+          if (payload.architectMessage.specCandidate) setSpecReady(true);
+          setStreamingText('');
+        },
+      });
     });
 
   const requestPlan = () =>
@@ -146,6 +153,7 @@ export default function App() {
             <div className="flex-1 min-h-0">
               <ArchitectChat
                 messages={messages}
+                streamingText={streamingText}
                 phase={phase}
                 canRequestPlan={specReady && !plan}
                 busy={busy}

@@ -1,3 +1,6 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 export interface EpsilonConfig {
   port: number;
   dashboardPort: number;
@@ -7,6 +10,7 @@ export interface EpsilonConfig {
     serverUrl: string;
     bin: string;
     password?: string;
+    configDir: string;
   };
   architect: { providerId: string; modelId: string };
   hades: { url: string; managed: boolean; allowedRoots: string[] };
@@ -16,6 +20,10 @@ export interface EpsilonConfig {
 }
 
 export function loadConfig(env = process.env): EpsilonConfig {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const repoRoot = path.resolve(here, '..', '..', '..');
+  const defaultConfigDir = path.join(repoRoot, '.opencode');
+
   return {
     port: Number(env.EPSILON_API_PORT ?? 8790),
     dashboardPort: Number(env.EPSILON_DASHBOARD_PORT ?? 5174),
@@ -25,6 +33,7 @@ export function loadConfig(env = process.env): EpsilonConfig {
       serverUrl: env.OPENCODE_SERVER_URL ?? 'http://127.0.0.1:4096',
       bin: env.OPENCODE_BIN ?? 'opencode',
       password: env.OPENCODE_SERVER_PASSWORD,
+      configDir: env.OPENCODE_CONFIG_DIR ?? defaultConfigDir,
     },
     architect: {
       providerId: env.ARCHITECT_PROVIDER ?? 'opencode',

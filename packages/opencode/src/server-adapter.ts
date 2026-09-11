@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { StreamEvent } from '@epsilon/contracts';
 import type {
   AgentInfo,
+  ArchitectLlmPort,
+  ArchitectTextChunk,
+  ArchitectTurnInput,
   BuildInput,
   BuildResult,
   EventSink,
@@ -15,6 +18,7 @@ import type {
 } from './ports.js';
 import { parsePlan } from './plan-parser.js';
 import { normalizeEvent } from './event-normalizer.js';
+import { buildArchitectPrompt } from './architect-prompt.js';
 
 const PLAN_JSON_SCHEMA = {
   type: 'object',
@@ -54,7 +58,9 @@ interface MessageResponse {
  * Adaptador primario: servidor headless de OpenCode (OpenAPI 3.1). ADR-0008.
  * Keyless: no gestiona credenciales; el servidor autentica los proveedores.
  */
-export class OpencodeServerAdapter implements ModelCatalogPort, PlanningAgentPort, ExecutionAgentPort {
+export class OpencodeServerAdapter
+  implements ModelCatalogPort, PlanningAgentPort, ExecutionAgentPort, ArchitectLlmPort
+{
   constructor(
     private readonly baseUrl: string,
     private readonly password?: string,
@@ -173,6 +179,29 @@ export class OpencodeServerAdapter implements ModelCatalogPort, PlanningAgentPor
 
   async abort(sessionId: string): Promise<void> {
     await this.req(`/session/${sessionId}/abort`, { method: 'POST' }).catch(() => undefined);
+  }
+
+  /**
+   * Turno del Arquitecto. La sesión de OpenCode conserva el historial; se reutiliza
+   * `opencodeSessionId` entre turnos. La respuesta se entrega como un chunk.
+   * (El streaming token-a-token real vía `GET /event` se integra en F0/F2.)
+   */
+  async *chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectTextChunk> {
+    let sessionId = input.opencodeSessionId;
+    if (!sessionId) {
+      sessionId = await this.createSession(input.projectPath, 'epsilon:architect');
+    }
+    const body = {
+      agent: input.agent ?? 'epsilon-architect',
+      model: input.model ? toSdkModel(input.model) : undefined,
+      parts: [{ type: 'text', text: buildArchitectPrompt(input, false) }],
+    };
+    const res = await this.req<MessageResponse>(`/session/${sessionId}/message`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    const text = collectText(res.parts);
+    yield { text, opencodeSessionId: sessionId };
   }
 }
 

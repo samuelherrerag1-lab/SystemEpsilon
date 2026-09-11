@@ -3,6 +3,7 @@ import { HadesClient } from '@epsilon/hades';
 import {
   OpencodeCliAdapter,
   OpencodeServerAdapter,
+  type ArchitectLlmPort,
   type ExecutionAgentPort,
   type ModelCatalogPort,
   type PlanningAgentPort,
@@ -14,6 +15,7 @@ export interface AppContext {
   models: ModelCatalogPort;
   planner: PlanningAgentPort;
   executor: ExecutionAgentPort;
+  architect: ArchitectLlmPort;
   isolator: GitWorktreeSnapshotIsolator;
   hades: HadesClient;
   transport: 'server' | 'cli';
@@ -36,8 +38,8 @@ export async function createContext(): Promise<AppContext> {
   const transport = await resolveTransport(config);
   const adapter =
     transport === 'server'
-      ? new OpencodeServerAdapter(config.opencode.serverUrl, config.opencode.password)
-      : new OpencodeCliAdapter({ bin: config.opencode.bin });
+    ? new OpencodeServerAdapter(config.opencode.serverUrl, config.opencode.password)
+    : new OpencodeCliAdapter({ bin: config.opencode.bin, configDir: config.opencode.configDir });
 
   return {
     config,
@@ -45,6 +47,7 @@ export async function createContext(): Promise<AppContext> {
     models: adapter,
     planner: adapter,
     executor: adapter,
+    architect: adapter,
     isolator: new GitWorktreeSnapshotIsolator(config.isolation.epsilonDir),
     hades: new HadesClient(config.hades.url),
   };

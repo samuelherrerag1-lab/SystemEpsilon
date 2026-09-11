@@ -5,6 +5,7 @@ import type { ChatMessage } from '@epsilon/contracts';
 
 interface Props {
   messages: ChatMessage[];
+  streamingText: string;
   phase: string;
   canRequestPlan: boolean;
   busy: boolean;
@@ -12,7 +13,7 @@ interface Props {
   onRequestPlan: () => void;
 }
 
-export function ArchitectChat({ messages, phase, canRequestPlan, busy, onSend, onRequestPlan }: Props) {
+export function ArchitectChat({ messages, streamingText, phase, canRequestPlan, busy, onSend, onRequestPlan }: Props) {
   const [text, setText] = useState('');
 
   const submit = () => {
@@ -47,6 +48,14 @@ export function ArchitectChat({ messages, phase, canRequestPlan, busy, onSend, o
             </div>
           </div>
         ))}
+        {streamingText.length > 0 && (
+          <div className="rounded-lg px-3 py-2 text-xs leading-relaxed surface-2 border-sky-400/20">
+            <div className="prose prose-invert prose-xs max-w-none [&_pre]:overflow-x-auto">
+              <ReactMarkdown>{streamingText}</ReactMarkdown>
+              <span className="inline-block w-1.5 h-3 bg-sky-300 animate-pulse align-middle ml-0.5" />
+            </div>
+          </div>
+        )}
       </div>
 
       {canRequestPlan && (

@@ -2,6 +2,9 @@ import { spawn } from 'node:child_process';
 import type { StreamEvent } from '@epsilon/contracts';
 import type {
   AgentInfo,
+  ArchitectLlmPort,
+  ArchitectTextChunk,
+  ArchitectTurnInput,
   BuildInput,
   BuildResult,
   EventSink,
@@ -15,10 +18,24 @@ import type {
 } from './ports.js';
 import { parsePlan } from './plan-parser.js';
 import { normalizeEvent } from './event-normalizer.js';
+import { buildArchitectPrompt } from './architect-prompt.js';
+
+function extractText(line: string): string {
+  if (line.length === 0) return '';
+  try {
+    const evt = JSON.parse(line) as { type?: string; part?: { type?: string; text?: string } };
+    if (evt.type === 'text' && typeof evt.part?.text === 'string') return evt.part.text;
+    return '';
+  } catch {
+    return line.startsWith('{') ? '' : line;
+  }
+}
 
 export interface CliOptions {
   bin?: string;
   cwdFallback?: string;
+  /** Directorio de config de OpenCode que expone los agentes epsilon-* en el proyecto objetivo. */
+  configDir?: string;
 }
 
 interface RunResult {
@@ -31,11 +48,19 @@ interface RunResult {
  * Adaptador de respaldo: CLI de OpenCode por corrida. ADR-0008.
  * Keyless: no usa claves; el CLI autentica los proveedores.
  */
-export class OpencodeCliAdapter implements ModelCatalogPort, PlanningAgentPort, ExecutionAgentPort {
+export class OpencodeCliAdapter
+  implements ModelCatalogPort, PlanningAgentPort, ExecutionAgentPort, ArchitectLlmPort
+{
   constructor(private readonly options: CliOptions = {}) {}
 
   private get bin(): string {
     return this.options.bin ?? process.env.OPENCODE_BIN ?? 'opencode';
+  }
+
+  private spawnEnv(): NodeJS.ProcessEnv {
+    const env: NodeJS.ProcessEnv = { ...process.env, OPENCODE: '1' };
+    if (this.options.configDir) env.OPENCODE_CONFIG_DIR = this.options.configDir;
+    return env;
   }
 
   private run(args: string[], cwd: string, onLine?: (line: string) => void): Promise<RunResult> {
@@ -44,7 +69,7 @@ export class OpencodeCliAdapter implements ModelCatalogPort, PlanningAgentPort, 
         cwd,
         shell: this.bin === 'opencode',
         windowsHide: true,
-        env: { ...process.env, OPENCODE: '1' },
+        env: this.spawnEnv(),
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       const stdout: string[] = [];
@@ -143,6 +168,70 @@ export class OpencodeCliAdapter implements ModelCatalogPort, PlanningAgentPort, 
   async abort(): Promise<void> {
     // El CLI por corrida no expone abort remoto; se gestiona matando el PID rastreado.
     return Promise.resolve();
+  }
+
+  /** Turno del Arquitecto por CLI con streaming real (JSON por línea). */
+  async *chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectTextChunk> {
+    const prompt = buildArchitectPrompt(input, true);
+    const args = ['run', '--agent', input.agent ?? 'epsilon-architect', '--format', 'json', '--dir', input.projectPath];
+    if (input.model) args.push('--model', `${input.model.providerId}/${input.model.modelId}`);
+    args.push(prompt);
+
+    const child = spawn(this.bin, args, {
+      cwd: input.projectPath,
+      shell: this.bin === 'opencode',
+      windowsHide: true,
+      env: this.spawnEnv(),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    const queue: string[] = [];
+    let wake: (() => void) | null = null;
+    let done = false;
+    let code = 0;
+    let buffer = '';
+
+    const push = (text: string): void => {
+      if (text.length === 0) return;
+      queue.push(text);
+      wake?.();
+      wake = null;
+    };
+
+    child.stdout?.on('data', (chunk: Buffer) => {
+      buffer += chunk.toString('utf8');
+      let idx = buffer.indexOf('\n');
+      while (idx >= 0) {
+        const line = buffer.slice(0, idx).trim();
+        buffer = buffer.slice(idx + 1);
+        push(extractText(line));
+        idx = buffer.indexOf('\n');
+      }
+    });
+    child.on('error', () => {
+      done = true;
+      code = 1;
+      wake?.();
+      wake = null;
+    });
+    child.on('close', (c) => {
+      if (buffer.trim().length > 0) push(extractText(buffer.trim()));
+      code = c ?? 0;
+      done = true;
+      wake?.();
+      wake = null;
+    });
+
+    while (!done || queue.length > 0) {
+      if (queue.length === 0) {
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+        continue;
+      }
+      yield { text: queue.shift()! };
+    }
+    if (code !== 0) throw new Error(`OpenCode arquitecto terminó con código ${code}`);
   }
 }
 

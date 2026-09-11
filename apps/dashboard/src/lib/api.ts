@@ -57,3 +57,61 @@ export const api = {
 export function buildStreamUrl(runId: string): string {
   return `${BASE}/builds/${runId}/stream`;
 }
+
+export interface ChatDonePayload {
+  userMessage: ChatMessage;
+  architectMessage: ChatMessage;
+  phase: string;
+  usedFallback: boolean;
+}
+
+/** Consume el SSE de POST /sessions/:id/chat (fetch + ReadableStream). */
+export async function chatStream(
+  sessionId: string,
+  message: string,
+  handlers: {
+    onToken: (text: string) => void;
+    onFallback?: (reason: string) => void;
+    onDone: (payload: ChatDonePayload) => void;
+  },
+): Promise<void> {
+  const res = await fetch(`${BASE}/sessions/${sessionId}/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message }),
+  });
+  if (!res.ok || !res.body) {
+    const body = (await res.json().catch(() => ({}))) as { message?: string };
+    throw new Error(body.message ?? `HTTP ${res.status}`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  const dispatch = (event: string, data: string): void => {
+    if (event === 'token') handlers.onToken((JSON.parse(data) as { text: string }).text);
+    else if (event === 'fallback') handlers.onFallback?.((JSON.parse(data) as { reason: string }).reason);
+    else if (event === 'done') handlers.onDone(JSON.parse(data) as ChatDonePayload);
+  };
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx = buffer.indexOf('\n\n');
+    while (idx >= 0) {
+      const raw = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      let event = 'message';
+      let data = '';
+      for (const line of raw.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        else if (line.startsWith('data:')) data += line.slice(5).trim();
+      }
+      if (data.length > 0) dispatch(event, data);
+      idx = buffer.indexOf('\n\n');
+    }
+  }
+}
+

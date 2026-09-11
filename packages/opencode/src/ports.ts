@@ -92,3 +92,29 @@ export interface ExecutionAgentPort {
   executeBuild(input: BuildInput, sink: EventSink): Promise<BuildResult>;
   abort(sessionId: string): Promise<void>;
 }
+
+// ── Capa 1: Arquitecto (keyless; el modelo lo provee OpenCode) ─────────
+
+export interface ArchitectHistoryItem {
+  role: 'user' | 'architect';
+  content: string;
+}
+
+export interface ArchitectTurnInput {
+  projectPath: string;
+  message: string;
+  agent?: string;
+  model?: ModelRef;
+  history?: ArchitectHistoryItem[];
+  opencodeSessionId?: string;
+}
+
+export interface ArchitectTextChunk {
+  text: string;
+  opencodeSessionId?: string;
+}
+
+export interface ArchitectLlmPort {
+  /** Streaming de un turno del Arquitecto. El primer chunk puede traer el sessionId. */
+  chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectTextChunk>;
+}
