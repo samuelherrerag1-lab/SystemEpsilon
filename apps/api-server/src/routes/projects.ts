@@ -46,6 +46,11 @@ export function projectRoutes(ctx: AppContext): Hono {
     if (!existsSync(resolved) || !statSync(resolved).isDirectory()) {
       return c.json({ error: 'invalid_path', message: `La ruta no existe: ${resolved}` }, 422);
     }
+
+    // Registro idempotente: si la ruta ya existe, se devuelve el proyecto.
+    const existing = (await ctx.repo.listProjects()).find((p) => p.rootPath === resolved);
+    if (existing) return c.json(existing, 200);
+
     const { isGitRepo, stack } = detectStack(resolved);
     const now = new Date().toISOString();
     const project: Project = {

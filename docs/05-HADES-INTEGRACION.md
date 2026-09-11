@@ -54,6 +54,7 @@ POST /api/qa/intake
 | GET | `/api/qa/reports/:id` | Detalle |
 | POST | `/api/qa/reports/:id/approve` | Aprobar (habilita ejecución) |
 | POST | `/api/qa/reports/:id/reject` | Rechazar |
+| POST | `/api/qa/reports/:id/execute` | Ejecutar corrección desde Epsilon (crea un run `heal` y lo transmite) |
 
 ### `QaReport`
 

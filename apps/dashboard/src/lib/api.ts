@@ -4,6 +4,7 @@ import type {
   ChatSession,
   ExecutionPlan,
   Project,
+  QaReport,
   QualityGateResult,
   StreamEvent,
 } from '@epsilon/contracts';
@@ -55,6 +56,11 @@ export const api = {
     req<{ status: string; runId: string }>(`/builds/${runId}/autoheal`, { method: 'POST', body: '{}' }),
   certify: (runId: string) => req<QualityGateResult>(`/builds/${runId}/certify`, { method: 'POST', body: '{}' }),
   getGate: (runId: string) => req<QualityGateResult>(`/builds/${runId}/gate`),
+  listQa: (projectId?: string) => req<QaReport[]>(`/qa/reports${projectId ? `?projectId=${projectId}` : ''}`),
+  approveQa: (id: string) => req<QaReport>(`/qa/reports/${id}/approve`, { method: 'POST', body: '{}' }),
+  rejectQa: (id: string) => req<QaReport>(`/qa/reports/${id}/reject`, { method: 'POST', body: '{}' }),
+  executeQa: (id: string) =>
+    req<{ runId: string; streamUrl: string }>(`/qa/reports/${id}/execute`, { method: 'POST', body: '{}' }),
 };
 
 export function buildStreamUrl(runId: string): string {

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FolderPlus, LoaderCircle } from 'lucide-react';
-import type { ChatMessage, ExecutionPlan, Project, QualityGateResult, StreamEvent } from '@epsilon/contracts';
+import type { ChatMessage, ExecutionPlan, Project, QaReport, QualityGateResult, StreamEvent } from '@epsilon/contracts';
 import { api, buildStreamUrl, chatStream, type Meta } from './lib/api.js';
 import { StatusBar } from './components/StatusBar.js';
 import { ArchitectChat } from './components/ArchitectChat.js';
 import { PlanViewer } from './components/PlanViewer.js';
 import { LiveExecution } from './components/LiveExecution.js';
 import { QualityGatePanel } from './components/QualityGatePanel.js';
+import { QaInbox } from './components/QaInbox.js';
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -24,6 +25,7 @@ export default function App() {
   const [runId, setRunId] = useState<string | null>(null);
   const [events, setEvents] = useState<StreamEvent[]>([]);
   const [gate, setGate] = useState<QualityGateResult | null>(null);
+  const [qaReports, setQaReports] = useState<QaReport[]>([]);
   const esRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
@@ -102,6 +104,41 @@ export default function App() {
   }, []);
 
   useEffect(() => () => esRef.current?.close(), []);
+
+  const loadQa = useCallback(async () => {
+    if (!project) return;
+    try {
+      setQaReports(await api.listQa(project.id));
+    } catch {
+      // QA entrante es opcional; si falla, no bloquea
+    }
+  }, [project]);
+
+  useEffect(() => {
+    void loadQa();
+  }, [loadQa]);
+
+  const approveQa = (id: string) =>
+    guard(async () => {
+      await api.approveQa(id);
+      await loadQa();
+    });
+
+  const rejectQa = (id: string) =>
+    guard(async () => {
+      await api.rejectQa(id);
+      await loadQa();
+    });
+
+  const executeQa = (id: string) =>
+    guard(async () => {
+      const { runId: newRunId } = await api.executeQa(id);
+      setGate(null);
+      setEvents([]);
+      setRunId(newRunId);
+      subscribe(newRunId);
+      await loadQa();
+    });
 
   const certify = () =>
     guard(async () => {
@@ -187,6 +224,14 @@ export default function App() {
               canCertify={Boolean(runId) && events.some((e) => e.type === 'done')}
               onCertify={certify}
               onAutoheal={autoheal}
+            />
+            <QaInbox
+              reports={qaReports}
+              busy={busy}
+              onApprove={approveQa}
+              onReject={rejectQa}
+              onExecute={executeQa}
+              onRefresh={() => void loadQa()}
             />
           </div>
         </main>

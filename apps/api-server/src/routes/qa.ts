@@ -1,25 +1,41 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { randomUUID } from 'node:crypto';
-import { QaIntakeRequestSchema, type QaReport } from '@epsilon/contracts';
+import { QaIntakeRequestSchema, type AgentRun, type Project, type QaReport } from '@epsilon/contracts';
 import type { AppContext } from '../context.js';
+import { runAgentBuild } from '../usecases/build-exec.js';
+
+function qaCorrectionPrompt(report: QaReport): string {
+  const issues = report.findings
+    .map((f) => `- [${f.severity}] ${f.title}${f.surface ? ` (${f.surface})` : ''}`)
+    .join('\n');
+  return [
+    'Corrige los siguientes hallazgos de QA en este proyecto.',
+    'Mantén el alcance mínimo y no rompas otras partes.',
+    `Score QA: ${report.healthScore}/${report.threshold}.`,
+    'Hallazgos:',
+    issues || '- (sin detalle)',
+  ].join('\n');
+}
+
+async function runQaCorrection(ctx: AppContext, run: AgentRun, project: Project, report: QaReport): Promise<void> {
+  await runAgentBuild(ctx, run, project, qaCorrectionPrompt(report));
+  void ctx.events.append({ runId: run.runId, type: 'done', at: new Date().toISOString() });
+}
 
 /**
- * QA entrante (ADR-0018). Hades deja de orquestar: produce su QA y lo envía aquí.
- * Epsilon lo guarda para revisión; el humano aprueba/rechaza y (a futuro) ejecuta.
+ * QA entrante (ADR-0018). Hades envía su QA; Epsilon lo revisa, aprueba y ejecuta.
  */
 export function qaRoutes(ctx: AppContext): Hono {
   const app = new Hono();
 
   app.post('/qa/intake', zValidator('json', QaIntakeRequestSchema), async (c) => {
     const body = c.req.valid('json');
-
     let projectId = body.projectId;
     if (!projectId && body.projectRootPath) {
       const projects = await ctx.repo.listProjects();
       projectId = projects.find((p) => p.rootPath === body.projectRootPath)?.id;
     }
-
     const now = new Date().toISOString();
     const report: QaReport = {
       id: randomUUID(),
@@ -66,6 +82,40 @@ export function qaRoutes(ctx: AppContext): Hono {
     report.updatedAt = new Date().toISOString();
     await ctx.repo.updateQaReport(report);
     return c.json(report);
+  });
+
+  /** Ejecuta la corrección desde Epsilon sobre un QA aprobado. */
+  app.post('/qa/reports/:id/execute', async (c) => {
+    const report = await ctx.repo.getQaReport(c.req.param('id'));
+    if (!report) return c.json({ error: 'not_found', message: 'Reporte de QA no encontrado' }, 404);
+    if (report.status !== 'approved') {
+      return c.json({ error: 'report_not_approved', message: 'El reporte debe aprobarse antes de ejecutar.' }, 422);
+    }
+    if (!report.projectId) {
+      return c.json({ error: 'no_project', message: 'El reporte no tiene proyecto asociado.' }, 422);
+    }
+    const project = await ctx.repo.getProject(report.projectId);
+    if (!project) return c.json({ error: 'not_found', message: 'Proyecto no encontrado' }, 404);
+
+    const runId = randomUUID();
+    const run: AgentRun = {
+      runId,
+      kind: 'heal',
+      projectId: report.projectId,
+      agent: 'epsilon-builder',
+      phase: 'queued',
+      isolation: { strategy: 'snapshot' },
+      modifiedFiles: [],
+      startedAt: new Date().toISOString(),
+    };
+    await ctx.repo.saveRun(run);
+
+    report.status = 'executed';
+    report.updatedAt = new Date().toISOString();
+    await ctx.repo.updateQaReport(report);
+
+    void runQaCorrection(ctx, run, project, report);
+    return c.json({ runId, status: 'executing', streamUrl: `/api/builds/${runId}/stream` }, 202);
   });
 
   return app;

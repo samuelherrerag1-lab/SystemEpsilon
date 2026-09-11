@@ -69,6 +69,7 @@ apps/api-server/
 | POST | `/api/qa/intake` | **QA entrante** (Hades → Epsilon) | — |
 | GET | `/api/qa/reports` · `/api/qa/reports/:id` | Revisar QA | — |
 | POST | `/api/qa/reports/:id/approve` · `/reject` | Decidir QA | — |
+| POST | `/api/qa/reports/:id/execute` | Ejecutar corrección desde Epsilon (crea run `heal`) | **SSE** (run nuevo) |
 
 ### 4.1 Event log append-only y reanudación estándar (ADR-0015)
 

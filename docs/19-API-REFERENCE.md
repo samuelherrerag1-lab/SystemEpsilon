@@ -85,6 +85,7 @@ Eventos SSE: `snapshot`, `stream` (`StreamEvent`), `permission`, `done`, `error`
 | GET | `/api/qa/reports/:id` | — | Detalle |
 | POST | `/api/qa/reports/:id/approve` | — | Aprobar |
 | POST | `/api/qa/reports/:id/reject` | — | Rechazar |
+| POST | `/api/qa/reports/:id/execute` | — | Ejecutar corrección (crea run `heal`; devuelve `runId` + `streamUrl`) |
 | POST | `/api/builds/:runId/heal` | `{ autoReaudit? }` | Auto-corrección |
 | GET | `/api/builds/:runId/handoff` | — | Handoff de Hades |
 
