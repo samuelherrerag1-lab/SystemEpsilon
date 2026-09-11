@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { QaIntakeRequestSchema, type AgentRun, type Project, type QaReport } from '@epsilon/contracts';
 import type { AppContext } from '../context.js';
 import { runAgentBuild } from '../usecases/build-exec.js';
+import { resolveModel } from '../usecases/model-resolver.js';
 
 function qaCorrectionPrompt(report: QaReport): string {
   const issues = report.findings
@@ -19,7 +20,8 @@ function qaCorrectionPrompt(report: QaReport): string {
 }
 
 async function runQaCorrection(ctx: AppContext, run: AgentRun, project: Project, report: QaReport): Promise<void> {
-  await runAgentBuild(ctx, run, project, qaCorrectionPrompt(report));
+  const model = await resolveModel(ctx, 'builder');
+  await runAgentBuild(ctx, run, project, qaCorrectionPrompt(report), { model });
   void ctx.events.append({ runId: run.runId, type: 'done', at: new Date().toISOString() });
 }
 

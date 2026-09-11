@@ -1,11 +1,11 @@
 import type { AgentRun, Project } from '@epsilon/contracts';
-import type { BuildResult } from '@epsilon/opencode';
+import type { BuildResult, ModelRef } from '@epsilon/opencode';
 import type { AppContext } from '../context.js';
 
 export interface RunAgentBuildOptions {
   /** Workdir existente (para heal se reutiliza el worktree del run original). */
   workdir?: string;
-  model?: string;
+  model?: ModelRef;
   /** Run id bajo el cual se emiten los eventos de stream (por defecto, el del run). */
   eventRunId?: string;
 }
@@ -52,7 +52,7 @@ export async function runAgentBuild(
         workdir,
         runId: run.runId,
         agent: run.agent,
-        model: opts.model ? { providerId: ctx.config.architect.providerId, modelId: opts.model } : undefined,
+        model: opts.model,
       },
       (event) => {
         if (event.type !== 'done') void ctx.events.append({ ...event, runId: eventRunId });

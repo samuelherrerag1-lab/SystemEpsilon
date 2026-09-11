@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -41,13 +41,31 @@ const IGNORED = new Set([
 ]);
 
 function snapshotFilter(src: string): boolean {
-  const base = path.basename(src);
-  return !IGNORED.has(base);
+  return !IGNORED.has(path.basename(src));
+}
+
+/**
+ * Copia recursiva que respeta la ignore-list. Se implementa a mano (en vez de
+ * `cpSync`) porque el destino vive dentro del proyecto y `cpSync` se niega a
+ * copiar un directorio en su propio subárbol. Aquí el subtree `.epsilon` se omite.
+ */
+function copyTree(src: string, dest: string, filter: (src: string) => boolean): void {
+  mkdirSync(dest, { recursive: true });
+  for (const entry of readdirSync(src, { withFileTypes: true })) {
+    const from = path.join(src, entry.name);
+    if (!filter(from)) continue;
+    const to = path.join(dest, entry.name);
+    if (entry.isDirectory()) {
+      copyTree(from, to, filter);
+    } else if (entry.isFile()) {
+      copyFileSync(from, to);
+    }
+  }
 }
 
 /**
  * Aislamiento de build con git worktree + snapshot de sistema de archivos. ADR-0005 / docs/08.
- * Keyless. Nunca toca el árbol principal.
+ * Keyless. Nunca toca el árbol principal (salvo el snapshot, que vive en .epsilon).
  */
 export class GitWorktreeSnapshotIsolator implements IsolationPort {
   constructor(private readonly epsilonDir = '.epsilon') {}
@@ -67,8 +85,7 @@ export class GitWorktreeSnapshotIsolator implements IsolationPort {
 
     // Snapshot SIEMPRE (incluye archivos ignorados por git).
     const snapshotPath = path.join(this.epsilonPath(projectPath), 'snapshots', runId);
-    mkdirSync(snapshotPath, { recursive: true });
-    cpSync(projectPath, snapshotPath, { recursive: true, filter: snapshotFilter });
+    copyTree(projectPath, snapshotPath, snapshotFilter);
     info.snapshotPath = snapshotPath;
 
     let workdir = projectPath;
@@ -90,18 +107,13 @@ export class GitWorktreeSnapshotIsolator implements IsolationPort {
 
   async finish(workdir: string, keep: boolean): Promise<void> {
     if (keep) return;
-    // No borramos el árbol principal; solo worktrees/snapshots viven en .epsilon.
     if (workdir.includes(`${path.sep}.epsilon${path.sep}`)) {
       rmSync(workdir, { recursive: true, force: true });
     }
   }
 
   async rollback(projectPath: string, info: IsolationInfo): Promise<void> {
-    if (!info.snapshotPath) return;
-    cpSync(info.snapshotPath, projectPath, {
-      recursive: true,
-      force: true,
-      filter: snapshotFilter,
-    });
+    if (!info.snapshotPath || !existsSync(info.snapshotPath)) return;
+    copyTree(info.snapshotPath, projectPath, snapshotFilter);
   }
 }

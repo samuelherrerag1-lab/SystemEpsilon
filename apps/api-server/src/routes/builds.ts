@@ -10,8 +10,10 @@ import {
   type QualityGateResult,
 } from '@epsilon/contracts';
 import type { AppContext } from '../context.js';
+import type { ModelRef } from '@epsilon/opencode';
 import { runAgentBuild } from '../usecases/build-exec.js';
 import { runHealLoop } from '../usecases/heal-loop.js';
+import { resolveModel } from '../usecases/model-resolver.js';
 
 function buildPrompt(
   planSummary: string,
@@ -28,7 +30,7 @@ function buildPrompt(
   ].join('\n');
 }
 
-async function startBuild(ctx: AppContext, run: AgentRun, model?: string): Promise<void> {
+async function startBuild(ctx: AppContext, run: AgentRun, model?: ModelRef): Promise<void> {
   const project = await ctx.repo.getProject(run.projectId);
   if (!project) return;
   const plan = run.planId ? await ctx.repo.getPlan(run.planId) : null;
@@ -45,12 +47,16 @@ export function buildRoutes(ctx: AppContext): Hono {
   const app = new Hono();
 
   app.post('/builds', zValidator('json', ExecuteBuildRequestSchema), async (c) => {
-    const { planId, model } = c.req.valid('json');
+    const { planId, model: modelOverride } = c.req.valid('json');
     const plan = await ctx.repo.getPlan(planId);
     if (!plan) return c.json({ error: 'not_found', message: 'Plan no encontrado' }, 404);
     if (!plan.approvedByUser) {
       return c.json({ error: 'PLAN_NOT_APPROVED', message: 'El plan debe aprobarse antes del build.' }, 422);
     }
+    const bound = await resolveModel(ctx, 'builder');
+    const model: ModelRef | undefined = modelOverride
+      ? { providerId: bound?.providerId ?? 'opencode', modelId: modelOverride }
+      : bound;
     const runId = randomUUID();
     const run: AgentRun = {
       runId,
@@ -114,6 +120,12 @@ export function buildRoutes(ctx: AppContext): Hono {
   app.post('/builds/:runId/verify', zValidator('json', VerifyRequestSchema.optional()), async (c) => {
     const run = await ctx.repo.getRun(c.req.param('runId'));
     if (!run) return c.json({ error: 'not_found', message: 'Run no encontrado' }, 404);
+    if (run.phase !== 'completed') {
+      return c.json(
+        { error: 'BUILD_NOT_COMPLETED', message: `No se puede verificar un build en estado "${run.phase}".` },
+        409,
+      );
+    }
     const project = await ctx.repo.getProject(run.projectId);
     if (!project) return c.json({ error: 'not_found', message: 'Proyecto no encontrado' }, 404);
 
@@ -130,7 +142,7 @@ export function buildRoutes(ctx: AppContext): Hono {
       await ctx.repo.saveGate(gate);
 
       if (body.autoCorrect && !gate.passed) {
-        void runHealLoop(ctx, run.runId, { threshold, maxAttempts: body.maxAttempts });
+        void runHealLoop(ctx, run.runId, { threshold, maxAttempts: body.maxAttempts, model: await resolveModel(ctx, 'builder') });
       }
       return c.json(gate, 202);
     } catch (err) {
@@ -149,7 +161,7 @@ export function buildRoutes(ctx: AppContext): Hono {
     void runHealLoop(ctx, run.runId, {
       threshold: body.threshold,
       maxAttempts: body.maxAttempts,
-      model: undefined,
+      model: await resolveModel(ctx, 'builder'),
     });
     return c.json({ status: 'healing', runId: run.runId, streamUrl: `/api/builds/${run.runId}/stream` }, 202);
   });

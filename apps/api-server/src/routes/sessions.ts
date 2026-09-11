@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ChatRequestSchema,
   CreateSessionRequestSchema,
+  SaveSpecRequestSchema,
   type ChatMessage,
   type ChatSession,
   type TechnicalSpec,
@@ -123,20 +124,33 @@ export function sessionRoutes(ctx: AppContext): Hono {
   app.post('/sessions/:id/spec', async (c) => {
     const session = await ctx.repo.getSession(c.req.param('id'));
     if (!session) return c.json({ error: 'not_found', message: 'Sesión no encontrada' }, 404);
+
+    // Cuerpo opcional: si viene una spec, se usa; si no, se deriva del último mensaje del arquitecto.
+    const raw = await c.req.json().catch(() => null);
+    const parsed = raw && typeof raw === 'object' && 'title' in raw ? SaveSpecRequestSchema.safeParse(raw) : null;
+    if (parsed && !parsed.success) {
+      return c.json({ error: 'invalid_request', issues: parsed.error.issues }, 400);
+    }
+
     const messages = await ctx.repo.listMessages(session.id);
     const lastArchitect = [...messages].reverse().find((m) => m.role === 'architect');
+    const body = parsed?.success ? parsed.data : null;
+
     const spec: TechnicalSpec = {
       id: randomUUID(),
       sessionId: session.id,
       projectId: session.projectId,
-      title: 'Especificación',
-      problem: lastArchitect?.content ?? '',
-      acceptanceCriteria: [{ id: 'ac1', statement: 'El flujo principal produce un entregable verificable.', verifiableBy: 'hades' }],
-      dataContracts: [],
-      edgeCases: [],
-      outOfScope: [],
-      openQuestions: [],
-      rawMarkdown: lastArchitect?.content ?? '',
+      title: body?.title ?? 'Especificación',
+      problem: body?.problem ?? lastArchitect?.content ?? '',
+      acceptanceCriteria:
+        body?.acceptanceCriteria ?? [
+          { id: 'ac1', statement: 'El flujo principal produce un entregable verificable.', verifiableBy: 'hades' },
+        ],
+      dataContracts: body?.dataContracts ?? [],
+      edgeCases: body?.edgeCases ?? [],
+      outOfScope: body?.outOfScope ?? [],
+      openQuestions: body?.openQuestions ?? [],
+      rawMarkdown: body?.rawMarkdown ?? lastArchitect?.content ?? '',
       createdAt: new Date().toISOString(),
     };
     const readiness = specReadiness({ acceptanceCriteria: spec.acceptanceCriteria, openQuestions: spec.openQuestions });

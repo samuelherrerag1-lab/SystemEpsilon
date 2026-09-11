@@ -7,8 +7,9 @@ import {
   type ExecutionPlan,
   type PlanStep,
 } from '@epsilon/contracts';
-import { assertPlanApprovable } from '@epsilon/domain';
+import { assertPlanApprovable, normalizePlanSteps } from '@epsilon/domain';
 import type { AppContext } from '../context.js';
+import { resolveModel } from '../usecases/model-resolver.js';
 
 function buildPlanPrompt(specTitle: string, specBody: string, rootPath: string): string {
   return [
@@ -33,21 +34,23 @@ export function planRoutes(ctx: AppContext): Hono {
     if (!project) return c.json({ error: 'not_found', message: 'Proyecto no encontrado' }, 404);
 
     try {
+      const bound = await resolveModel(ctx, 'planner');
+      const modelRef = model ? { providerId: bound?.providerId ?? 'opencode', modelId: model } : bound;
       const result = await ctx.planner.generatePlan({
         specPrompt: buildPlanPrompt(spec.title, spec.problem, project.rootPath),
         projectPath: project.rootPath,
         agent: 'epsilon-planner',
-        model: model ? { providerId: ctx.config.architect.providerId, modelId: model } : undefined,
+        model: modelRef,
       });
 
-      const steps: PlanStep[] = result.draft.steps.map((step, i) => ({
-        id: `step-${i + 1}`,
-        title: step.title,
-        description: step.description,
-        filesToTouch: step.filesToTouch,
-        dependsOn: step.dependsOn,
-        done: false,
-      }));
+      const steps: PlanStep[] = normalizePlanSteps(
+        result.draft.steps.map((s) => ({
+          title: s.title,
+          description: s.description,
+          filesToTouch: s.filesToTouch,
+          dependsOn: s.dependsOn,
+        })),
+      );
 
       const plan: ExecutionPlan = {
         id: randomUUID(),

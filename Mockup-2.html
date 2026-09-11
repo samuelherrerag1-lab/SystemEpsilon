@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SystemEpsilon v2 — AI Software Conductor & Knowledge Vault</title>
+  
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Text', 'sans-serif'],
+            mono: ['JetBrains Mono', 'SF Mono', 'monospace'],
+          },
+          colors: {
+            app: {
+              bg: '#16161a',            // Fondo titanio carbón cálido (no negro OLED)
+              sidebar: '#1c1c22',       // Barra lateral limpia
+              surface: '#22222a',       // Paneles y tarjetas
+              surfaceHover: '#292933',  // Hover elegante
+              card: '#25252f',          // Tarjeta elevada
+              border: 'rgba(255, 255, 255, 0.07)',
+              borderHover: 'rgba(255, 255, 255, 0.16)',
+              text: '#f4f4f7',
+              muted: '#9a9aa5',
+              subtle: '#676775',
+              accent: '#4f46e5',        // Indigo Apple
+              accentSoft: '#6366f1',
+              emerald: '#10b981',
+              emeraldSoft: 'rgba(16, 185, 129, 0.12)',
+              amber: '#f59e0b',
+              purple: '#8b5cf6',
+              cyan: '#06b6d4',
+            }
+          },
+          boxShadow: {
+            'apple': '0 4px 20px -2px rgba(0, 0, 0, 0.35), 0 2px 6px -1px rgba(0, 0, 0, 0.2)',
+            'apple-card': '0 6px 28px -4px rgba(0, 0, 0, 0.4)',
+            'modal': '0 25px 65px -12px rgba(0, 0, 0, 0.6), 0 0 1px 1px rgba(255, 255, 255, 0.12)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Scrollbars discretas */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+
+    .border-subtle { border: 1px solid rgba(255, 255, 255, 0.07); }
+    .border-subtle-b { border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+    .border-subtle-t { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+    .border-subtle-r { border-right: 1px solid rgba(255, 255, 255, 0.07); }
+    .border-subtle-l { border-left: 1px solid rgba(255, 255, 255, 0.07); }
+
+    .frosted-glass {
+      background: rgba(28, 28, 34, 0.82);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+    }
+
+    .modal-backdrop {
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      background: rgba(12, 12, 16, 0.72);
+    }
+
+    /* Animación de entrada de vista */
+    .view-enter {
+      animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+
+<body class="bg-app-bg text-app-text font-sans antialiased overflow-hidden h-screen flex select-none">
+
+  <!-- ========================================================================= -->
+  <!-- 1. SIDEBAR LATERAL: NAVEGACIÓN PRINCIPAL + LISTA COMPLETA DE CHATS        -->
+  <!-- ========================================================================= -->
+  
+  <!-- Backdrop móvil -->
+  <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar()" class="hidden md:hidden fixed inset-0 bg-black/60 z-40 modal-backdrop"></div>
+
+  <aside id="app-sidebar" class="fixed md:static inset-y-0 left-0 z-50 w-72 bg-app-sidebar border-subtle-r flex flex-col justify-between shrink-0 transition-transform duration-300 transform -translate-x-full md:translate-x-0 shadow-apple">
+    
+    <!-- Top: Identidad + Botón Nueva Sesión -->
+    <div class="p-3.5 space-y-3">
+      <!-- App Brand Header -->
+      <div class="flex items-center justify-between px-1">
+        <div class="flex items-center space-x-2.5">
+          <div class="w-7 h-7 rounded-xl bg-gradient-to-tr from-indigo-500 via-indigo-600 to-violet-600 flex items-center justify-center font-mono font-bold text-white text-xs shadow-md">
+            ε
+          </div>
+          <div>
+            <div class="font-semibold text-sm tracking-tight text-white leading-none">SystemEpsilon</div>
+            <div class="text-[10px] text-app-muted mt-1 font-mono flex items-center space-x-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>Keyless Engine</span>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="toggleMobileSidebar()" class="md:hidden p-1.5 rounded-lg text-app-muted hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- New Session CTA Button -->
+      <button onclick="crearNuevaSesion()" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold flex items-center justify-between transition shadow-apple group">
+        <span class="flex items-center space-x-2">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Nueva Sesión de Conductor</span>
+        </span>
+        <kbd class="text-[10px] font-mono text-indigo-200/80 bg-black/20 px-1.5 py-0.5 rounded">⌘N</kbd>
+      </button>
+
+      <!-- Primary Views Switcher (NO repetido arriba; concentrado aquí) -->
+      <nav class="space-y-0.5 text-xs pt-1">
+        <button onclick="switchView('conductor')" id="nav-conductor" class="nav-item w-full text-left px-2.5 py-1.5 rounded-xl bg-app-card border-subtle text-white font-medium flex items-center justify-between transition">
+          <span class="flex items-center space-x-2">
+            <i data-lucide="compass" class="w-4 h-4 text-indigo-400"></i>
+            <span>Conductor & Chat</span>
+          </span>
+          <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+        </button>
+
+        <button onclick="switchView('vault')" id="nav-vault" class="nav-item w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-app-surfaceHover text-app-muted hover:text-white flex items-center justify-between transition">
+          <span class="flex items-center space-x-2">
+            <i data-lucide="share-2" class="w-4 h-4 text-purple-400"></i>
+            <span>Obsidian Graph Vault</span>
+          </span>
+          <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-purple-950/60 text-purple-300 border border-purple-800/40">Graphiti</span>
+        </button>
+
+        <button onclick="switchView('swarm')" id="nav-swarm" class="nav-item w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-app-surfaceHover text-app-muted hover:text-white flex items-center justify-between transition">
+          <span class="flex items-center space-x-2">
+            <i data-lucide="git-merge" class="w-4 h-4 text-cyan-400"></i>
+            <span>Swarm DAG & Tareas</span>
+          </span>
+        </button>
+
+        <button onclick="switchView('diffstudio')" id="nav-diffstudio" class="nav-item w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-app-surfaceHover text-app-muted hover:text-white flex items-center justify-between transition">
+          <span class="flex items-center space-x-2">
+            <i data-lucide="code-2" class="w-4 h-4 text-blue-400"></i>
+            <span>Diff Studio</span>
+          </span>
+          <span class="text-[10px] font-mono text-emerald-400">+34</span>
+        </button>
+
+        <button onclick="switchView('hadeslab')" id="nav-hadeslab" class="nav-item w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-app-surfaceHover text-app-muted hover:text-white flex items-center justify-between transition">
+          <span class="flex items-center space-x-2">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+            <span>Hades QA Lab</span>
+          </span>
+          <span class="text-[10px] font-mono text-emerald-400 font-bold">88%</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Middle: LISTADO DE CHATS / SESIONES HISTÓRICAS (ESTILO CHATGPT / PERPLEXITY) -->
+    <div class="flex-1 px-3 py-1 overflow-y-auto space-y-3 text-xs border-subtle-t">
+      
+      <!-- Grupo: Hoy -->
+      <div>
+        <div class="px-1 py-1 text-[10px] font-semibold text-app-subtle uppercase tracking-wider">Hoy</div>
+        <div class="space-y-1">
+          <!-- Chat 1 (Activo) -->
+          <button onclick="seleccionarChat(1)" id="chat-item-1" class="chat-item w-full text-left p-2 rounded-xl bg-app-card border-subtle text-white flex flex-col space-y-1 transition group">
+            <div class="flex items-center justify-between">
+              <span class="font-medium text-xs truncate">Aislamiento Dual de Build</span>
+              <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0"></span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-app-muted font-mono">
+              <span>#SPEC-004</span>
+              <span class="text-emerald-400">Worktree OK</span>
+            </div>
+          </button>
+
+          <!-- Chat 2 -->
+          <button onclick="seleccionarChat(2)" id="chat-item-2" class="chat-item w-full text-left p-2 rounded-xl hover:bg-app-surfaceHover text-app-muted hover:text-app-text flex flex-col space-y-1 transition">
+            <div class="flex items-center justify-between">
+              <span class="font-medium text-xs truncate">Transporte OpenAPI OpenCode</span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-app-subtle font-mono">
+              <span>#SPEC-003</span>
+              <span>13:10</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Grupo: Esta Semana -->
+      <div>
+        <div class="px-1 py-1 text-[10px] font-semibold text-app-subtle uppercase tracking-wider">Esta Semana</div>
+        <div class="space-y-1">
+          <!-- Chat 3 -->
+          <button onclick="seleccionarChat(3)" id="chat-item-3" class="chat-item w-full text-left p-2 rounded-xl hover:bg-app-surfaceHover text-app-muted hover:text-app-text flex flex-col space-y-1 transition">
+            <div class="flex items-center justify-between">
+              <span class="font-medium text-xs truncate">ACL Anticorrupción para Hades</span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-app-subtle font-mono">
+              <span>#SPEC-002</span>
+              <span>Ayer</span>
+            </div>
+          </button>
+
+          <!-- Chat 4 -->
+          <button onclick="seleccionarChat(4)" id="chat-item-4" class="chat-item w-full text-left p-2 rounded-xl hover:bg-app-surfaceHover text-app-muted hover:text-app-text flex flex-col space-y-1 transition">
+            <div class="flex items-center justify-between">
+              <span class="font-medium text-xs truncate">Pipeline de Validación Zod 4</span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-app-subtle font-mono">
+              <span>#SPEC-001</span>
+              <span>10 Sep</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Bottom: Model Profile Card & Status -->
+    <div class="p-3.5 border-subtle-t bg-app-sidebar/70 space-y-2.5">
+      <!-- Active Model Card -->
+      <div onclick="openModal('modal-models')" class="p-2 rounded-xl bg-app-surface hover:bg-app-surfaceHover border-subtle cursor-pointer transition flex items-center justify-between group">
+        <div class="flex items-center space-x-2">
+          <div class="w-6 h-6 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center border border-indigo-500/20">
+            <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+          </div>
+          <div class="truncate max-w-[130px]">
+            <div class="text-[9px] text-app-subtle uppercase font-mono">Builder Activo</div>
+            <div class="text-xs font-semibold text-white truncate" id="sidebar-active-model">Zen (GLM-4.5)</div>
+          </div>
+        </div>
+        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-app-subtle group-hover:text-white transition"></i>
+      </div>
+
+      <div class="flex items-center justify-between text-[11px] text-app-muted px-1 font-mono">
+        <span class="flex items-center space-x-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Hades QA :8787</span>
+        </span>
+        <button onclick="openModal('modal-cmd')" class="hover:text-white transition">⌘K</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========================================================================= -->
+  <!-- 2. STAGE PRINCIPAL (HEADER LIMPIO SIN REPETICIÓN DE MENÚ)                 -->
+  <!-- ========================================================================= -->
+  <div class="flex-1 flex flex-col h-full overflow-hidden relative">
+
+    <!-- Topbar: Elegante, no duplicada, enfocada en contexto -->
+    <header class="h-13 px-4 md:px-6 flex items-center justify-between border-subtle-b frosted-glass z-20 shrink-0">
+      
+      <!-- Left: Mobile Menu + Session Breadcrumbs -->
+      <div class="flex items-center space-x-3">
+        <button onclick="toggleMobileSidebar()" class="md:hidden p-2 rounded-xl bg-app-surface text-app-muted hover:text-white">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+
+        <div class="flex items-center space-x-2 text-xs">
+          <span class="font-medium text-app-muted">SystemEpsilon</span>
+          <span class="text-app-subtle">/</span>
+          <span class="font-medium text-white" id="topbar-session-title">Aislamiento Dual de Build</span>
+          <span class="px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-400 border border-violet-500/20 font-mono text-[10px]" id="topbar-spec-tag">#SPEC-004</span>
+        </div>
+      </div>
+
+      <!-- Right: Controles y Herramientas Rápidas -->
+      <div class="flex items-center space-x-2.5">
+        <!-- Direct Quick Link to Vault -->
+        <button onclick="switchView('vault')" class="px-3 py-1 rounded-full bg-purple-950/30 hover:bg-purple-900/40 text-purple-300 border border-purple-800/40 text-xs font-medium flex items-center space-x-1.5 transition">
+          <i data-lucide="share-2" class="w-3 h-3 text-purple-400"></i>
+          <span>Obsidian Vault</span>
+        </button>
+
+        <!-- Hades Score Badge -->
+        <button onclick="switchView('hadeslab')" class="px-2.5 py-1 rounded-full bg-emerald-950/30 hover:bg-emerald-900/40 text-emerald-400 border border-emerald-800/30 text-xs font-medium flex items-center space-x-1.5 transition">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="font-mono">88%</span>
+        </button>
+
+        <!-- Command Menu Trigger -->
+        <button onclick="openModal('modal-cmd')" class="p-2 rounded-xl bg-app-surface hover:bg-app-surfaceHover border-subtle text-app-muted hover:text-white transition" title="Buscar / Comandos (⌘K)">
+          <i data-lucide="search" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Worktrees Drawer Trigger -->
+        <button onclick="toggleWorktreeDrawer()" class="p-2 rounded-xl bg-app-surface hover:bg-app-surfaceHover border-subtle text-app-muted hover:text-white transition" title="Worktrees Activos">
+          <i data-lucide="git-branch" class="w-4 h-4 text-emerald-400"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- ======================================================================= -->
+    <!-- CONTENIDO DINÁMICO DE VISTAS                                            -->
+    <!-- ======================================================================= -->
+    <div class="flex-1 relative overflow-hidden">
+
+      <!-- ===================================================================== -->
+      <!-- VISTA 1: CONDUCTOR & LIVING SPEC (CANVAS LIMPIO Y ELEGANTE)            -->
+      <!-- ===================================================================== -->
+      <div id="view-conductor" class="app-view view-enter absolute inset-0 flex flex-col justify-between overflow-y-auto p-4 md:p-8">
+        <div class="max-w-3xl w-full mx-auto space-y-6">
+          
+          <!-- Mensaje Usuario -->
+          <div class="flex items-start space-x-4">
+            <div class="w-8 h-8 rounded-full bg-app-card border-subtle flex items-center justify-center font-semibold text-xs text-white shrink-0 mt-0.5">
+              S
+            </div>
+            <div class="space-y-1 flex-1">
+              <div class="text-xs font-semibold text-app-muted">Sam (Usuario)</div>
+              <div class="text-sm text-app-text leading-relaxed">
+                Necesito implementar el sistema de aislamiento de builds mediante Git worktree y snapshots para evitar que el builder mutile el repo principal si falla.
+              </div>
+            </div>
+          </div>
+
+          <!-- Mensaje Arquitecto -->
+          <div class="flex items-start space-x-4">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center font-mono font-bold text-xs text-white shrink-0 mt-0.5 shadow-md">
+              ε
+            </div>
+            <div class="space-y-4 flex-1">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-semibold text-white">SystemEpsilon Staff Architect</div>
+                <span class="text-[11px] font-mono text-emerald-400 flex items-center space-x-1">
+                  <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                  <span>No-Mutación Garantizada</span>
+                </span>
+              </div>
+
+              <div class="text-sm text-app-muted leading-relaxed">
+                Especificación generada y validada contra la <strong>Constitución (Ley 2 y 3)</strong>. El builder mutará exclusivamente dentro de <code>.epsilon/worktrees/run-842</code> con rollback automático ante cualquier fallo.
+              </div>
+
+              <!-- LIVING ARTIFACT CARD -->
+              <div class="rounded-2xl bg-app-card border-subtle p-5 md:p-6 space-y-4 shadow-apple-card transition hover:border-app-borderHover">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between border-subtle-b pb-4 gap-2">
+                  <div>
+                    <div class="flex items-center space-x-2">
+                      <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                      <h3 class="text-base font-semibold text-white tracking-tight">Plan de Ejecución Aprobado</h3>
+                    </div>
+                    <p class="text-xs text-app-muted mt-0.5">Aislamiento Git Worktree + Snapshot Atómico</p>
+                  </div>
+                  <span class="self-start sm:self-auto px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono text-xs">
+                    SHA-256 Verificado
+                  </span>
+                </div>
+
+                <!-- Lista de pasos interactiva -->
+                <div class="space-y-2.5 text-xs">
+                  <div class="p-3 rounded-xl bg-app-surface/60 border-subtle flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                      <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+                      <span class="text-white font-medium">1. Contratos Zod para IsolationPort</span>
+                    </div>
+                    <span class="font-mono text-app-subtle text-[11px]">DONE</span>
+                  </div>
+
+                  <div class="p-3 rounded-xl bg-indigo-950/20 border border-indigo-500/40 flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                      <i data-lucide="loader" class="w-4 h-4 text-indigo-400 animate-spin"></i>
+                      <span class="text-white font-medium">2. Adaptador Git Worktree & Snapshots de Archivos</span>
+                    </div>
+                    <span class="font-mono text-indigo-400 font-semibold text-[11px]">EN PROGRESO</span>
+                  </div>
+
+                  <div class="p-3 rounded-xl bg-app-surface/40 border-subtle flex items-center justify-between opacity-75">
+                    <div class="flex items-center space-x-3">
+                      <span class="w-4 h-4 rounded-full bg-zinc-800 text-app-subtle flex items-center justify-center font-mono text-[10px]">3</span>
+                      <span class="text-app-muted">3. Rollback Defensivo ante EBUSY en Windows</span>
+                    </div>
+                    <span class="font-mono text-app-subtle text-[11px]">WAITING</span>
+                  </div>
+                </div>
+
+                <!-- Footer de acciones -->
+                <div class="pt-3 border-subtle-t flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="flex items-center space-x-2 text-xs text-app-muted">
+                    <i data-lucide="lock" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span>Árbol raíz protegido (0 mutaciones)</span>
+                  </div>
+                  <div class="flex items-center space-x-2">
+                    <button onclick="switchView('diffstudio')" class="px-3 py-1.5 rounded-xl text-xs text-app-muted hover:text-white transition">
+                      Ver Diff
+                    </button>
+                    <button onclick="ejecutarBuildSimulado()" id="conductor-build-btn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs shadow-apple transition flex items-center space-x-2">
+                      <i data-lucide="play" class="w-3.5 h-3.5 fill-white"></i>
+                      <span>Ejecutar en Worktree</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Input Bar Cómodo -->
+        <div class="max-w-3xl w-full mx-auto pt-4">
+          <div class="flex items-center space-x-3 bg-app-card border-subtle rounded-2xl px-4 py-3 shadow-apple focus-within:border-indigo-500/50 transition">
+            <input type="text" placeholder="Instruye al Conductor... ej: 'Asegúrate de que node_modules se ignore en el snapshot'" class="bg-transparent text-sm text-white placeholder-app-subtle flex-1 outline-none font-sans">
+            <button class="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition">
+              <i data-lucide="arrow-up" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- VISTA 2: OBSIDIAN GRAPH VAULT & GRAPHITI (CANVAS INTERACTIVO 2D)       -->
+      <!-- ===================================================================== -->
+      <div id="view-vault" class="app-view hidden absolute inset-0 flex flex-col bg-[#141418] overflow-hidden">
+        
+        <!-- Vault Header & Filtros estilo Obsidian / Graphiti -->
+        <div class="h-12 px-4 md:px-6 flex items-center justify-between border-subtle-b bg-app-surface/60 text-xs z-10">
+          <div class="flex items-center space-x-3">
+            <div class="flex items-center space-x-2 text-purple-300 font-semibold">
+              <i data-lucide="share-2" class="w-4 h-4 text-purple-400"></i>
+              <span>Obsidian Knowledge Vault & Graphiti</span>
+            </div>
+            <span class="text-zinc-600">|</span>
+            <span class="text-[11px] font-mono text-app-muted">18 Nodos • 26 Conexiones Activas</span>
+          </div>
+
+          <!-- Filtros de etiquetas estilo Obsidian -->
+          <div class="hidden sm:flex items-center space-x-1.5 font-mono text-[10px]">
+            <span class="text-app-subtle text-[11px] mr-1">Filtros:</span>
+            <button class="px-2 py-0.5 rounded-full bg-purple-950/60 text-purple-300 border border-purple-800/40">#specs</button>
+            <button class="px-2 py-0.5 rounded-full bg-indigo-950/60 text-indigo-300 border border-indigo-800/40">#adrs</button>
+            <button class="px-2 py-0.5 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-800/40">#gates</button>
+            <button class="px-2 py-0.5 rounded-full bg-blue-950/60 text-blue-300 border border-blue-800/40">#files</button>
+          </div>
+
+          <div class="flex items-center space-x-2">
+            <button onclick="resetGraphPhysics()" class="p-1.5 rounded-lg bg-app-card hover:bg-app-surfaceHover text-app-muted hover:text-white transition" title="Centrar Grafo">
+              <i data-lucide="maximize" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Canvas Interactivo con Simulación de Física Estilo Obsidian -->
+        <div class="flex-1 relative overflow-hidden cursor-crosshair">
+          <canvas id="obsidian-canvas" class="w-full h-full block"></canvas>
+
+          <!-- Drawer de Inspección de Nodo (Graphiti Style) -->
+          <div id="vault-node-card" class="absolute bottom-6 left-6 w-80 p-4 rounded-2xl bg-app-surface/95 border-subtle shadow-apple space-y-2.5 backdrop-blur-md transition-all duration-200">
+            <div class="flex items-center justify-between border-subtle-b pb-2">
+              <span class="font-mono text-[10px] text-purple-400 uppercase font-semibold" id="vault-node-type">Nodo: Spec Técnica</span>
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            </div>
+            <h4 class="text-sm font-semibold text-white tracking-tight" id="vault-node-title">SPEC-004: Aislamiento Worktree</h4>
+            <p class="text-xs text-app-muted leading-relaxed" id="vault-node-desc">
+              Define los límites estrictos de mutación, el snapshot previo de archivos ignorados y el hash de no-mutación.
+            </p>
+            <div class="pt-1 flex items-center justify-between text-[11px] font-mono text-zinc-500">
+              <span id="vault-node-connections">4 Enlaces Relacionales</span>
+              <button onclick="switchView('conductor')" class="text-indigo-400 hover:text-indigo-300 transition">Abrir en Chat →</button>
+            </div>
+          </div>
+
+          <!-- Floating Helper Note -->
+          <div class="absolute top-4 right-4 pointer-events-none bg-black/40 border-subtle px-3 py-1.5 rounded-full text-[10px] font-mono text-app-muted backdrop-blur-sm">
+            Arrastra los nodos • Pasa el cursor para ver conexiones
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- VISTA 3: SWARM DAG & ORQUESTADOR                                      -->
+      <!-- ===================================================================== -->
+      <div id="view-swarm" class="app-view hidden absolute inset-0 overflow-y-auto p-4 md:p-8">
+        <div class="max-w-5xl w-full mx-auto space-y-6">
+          <div class="border-subtle-b pb-4">
+            <h2 class="text-lg font-bold text-white tracking-tight">Swarm DAG & Tareas Concurrentes</h2>
+            <p class="text-xs text-app-muted mt-0.5">Partición disjunta por <code>filesToTouch</code> y ejecución paralela de workers independientes.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div class="p-4 rounded-2xl bg-app-card border-subtle space-y-2">
+              <div class="text-xs text-white font-semibold">1. Spec Formal</div>
+              <div class="text-[10px] font-mono text-emerald-400">PASSED #SPEC-004</div>
+              <p class="text-xs text-app-muted">Arquitecto cognitivo en modo edit: deny.</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-app-card border-subtle space-y-2">
+              <div class="text-xs text-white font-semibold">2. Kahn DAG</div>
+              <div class="text-[10px] font-mono text-emerald-400">RESOLVED (0 CICLOS)</div>
+              <p class="text-xs text-app-muted">Ordenamiento topológico sin deadlocks.</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-app-card border border-indigo-500/40 space-y-2">
+              <div class="text-xs text-indigo-300 font-semibold">3. Worker Swarm</div>
+              <div class="text-[10px] font-mono text-indigo-400 animate-pulse">2 WORKERS VIVOS</div>
+              <p class="text-xs text-app-muted">W1 en worktree-1 • W2 en worktree-2.</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-app-card border-subtle space-y-2 opacity-75">
+              <div class="text-xs text-zinc-300 font-semibold">4. Hades Gate</div>
+              <div class="text-[10px] font-mono text-app-subtle">STANDBY</div>
+              <p class="text-xs text-app-muted">Certificación de runtime independiente.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- VISTA 4: DIFF STUDIO                                                  -->
+      <!-- ===================================================================== -->
+      <div id="view-diffstudio" class="app-view hidden absolute inset-0 flex flex-col md:flex-row overflow-hidden divide-y md:divide-y-0 md:divide-x divide-zinc-800/60">
+        <div class="w-full md:w-72 bg-app-surface/50 border-subtle-r p-4 overflow-y-auto shrink-0 space-y-2">
+          <div class="text-xs font-semibold text-white mb-2">Archivos Modificados</div>
+          <button class="w-full text-left p-2.5 rounded-xl bg-app-card border-subtle text-white font-medium text-xs flex items-center justify-between">
+            <span class="truncate">packages/isolation/worktree.ts</span>
+            <span class="font-mono text-[10px] text-emerald-400">+34</span>
+          </button>
+          <button class="w-full text-left p-2.5 rounded-xl hover:bg-app-surfaceHover text-app-muted hover:text-white text-xs flex items-center justify-between">
+            <span class="truncate">packages/isolation/snapshot.ts</span>
+            <span class="font-mono text-[10px] text-emerald-400">+18</span>
+          </button>
+        </div>
+
+        <div class="flex-1 flex flex-col bg-brand-bg overflow-hidden">
+          <div class="h-11 px-4 flex items-center justify-between border-subtle-b bg-app-surface/30 text-xs">
+            <span class="font-mono text-white">packages/isolation/worktree.ts</span>
+            <span class="text-emerald-400 font-mono text-[11px]">+34 líneas agregadas</span>
+          </div>
+          <div class="flex-1 p-4 overflow-y-auto font-mono text-xs space-y-1 text-zinc-300">
+            <div class="text-app-subtle">// Implementación de preparación de worktrees atómicos</div>
+            <div class="text-app-subtle">import path from 'node:path';</div>
+            <div class="text-app-subtle">import { execa } from 'execa';</div>
+            <div class="pt-2 text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded">+ export class GitWorktreeAdapter implements IsolationPort {</div>
+            <div class="text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded">+   async prepare(runId: string): Promise&lt;string&gt; {</div>
+            <div class="text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded">+     const targetDir = path.resolve('.epsilon/worktrees', runId);</div>
+            <div class="text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded">+     await execa('git', ['worktree', 'add', targetDir, '-b', `epsilon/${runId}`]);</div>
+            <div class="text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded">+     return targetDir;</div>
+            <div class="text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded">+   }</div>
+            <div class="text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded">+ }</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- VISTA 5: HADES QA 4D LAB                                              -->
+      <!-- ===================================================================== -->
+      <div id="view-hadeslab" class="app-view hidden absolute inset-0 overflow-y-auto p-4 md:p-8">
+        <div class="max-w-4xl w-full mx-auto space-y-6">
+          <div class="border-subtle-b pb-4 flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-white tracking-tight">Hades QA — Laboratorio 4D de Calidad</h2>
+              <p class="text-xs text-app-muted mt-0.5">Compuerta externa autónoma (:8787). Veredicto con evidencia persistida.</p>
+            </div>
+            <button onclick="alert('Re-auditoría lanzada.')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-apple">
+              Re-Auditar
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-center">
+            <div class="p-4 rounded-2xl bg-app-card border-subtle space-y-1">
+              <div class="text-xs text-app-muted">Health Total</div>
+              <div class="text-3xl font-bold font-mono text-emerald-400 my-1">88%</div>
+              <div class="text-[10px] text-app-subtle">Umbral: 85%</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-app-card border-subtle space-y-1">
+              <div class="text-xs text-app-muted">Arquitectura</div>
+              <div class="text-2xl font-bold font-mono text-indigo-400 my-1">92%</div>
+              <div class="text-[10px] text-app-subtle">Hexagonal pura</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-app-card border-subtle space-y-1">
+              <div class="text-xs text-app-muted">Visual / UX</div>
+              <div class="text-2xl font-bold font-mono text-purple-400 my-1">85%</div>
+              <div class="text-[10px] text-app-subtle">Sin clipping</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-app-card border-subtle space-y-1">
+              <div class="text-xs text-app-muted">Accesibilidad</div>
+              <div class="text-2xl font-bold font-mono text-teal-400 my-1">86%</div>
+              <div class="text-[10px] text-app-subtle">WCAG AA</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 3. SLIDE-OVER DRAWER: WORKTREES Y SNAPSHOTS ACTIVOS                       -->
+  <!-- ========================================================================= -->
+  <div id="worktree-drawer" class="hidden fixed inset-y-0 right-0 w-80 bg-app-surface border-subtle-l shadow-apple z-50 flex flex-col justify-between p-5">
+    <div class="space-y-4">
+      <div class="flex items-center justify-between border-subtle-b pb-3">
+        <div class="flex items-center space-x-2 text-white font-semibold text-xs">
+          <i data-lucide="git-branch" class="w-4 h-4 text-emerald-400"></i>
+          <span>Worktrees Activos en Disco</span>
+        </div>
+        <button onclick="toggleWorktreeDrawer()" class="p-1 rounded text-app-muted hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-2 text-xs font-mono">
+        <div class="p-3 rounded-xl bg-app-card border-subtle space-y-1">
+          <div class="text-emerald-400 font-bold">.epsilon/worktrees/run-842</div>
+          <div class="text-[10px] text-app-muted">Rama: epsilon/run-842</div>
+          <div class="text-[10px] text-app-subtle">2.4 MB • 3 archivos modificados</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pt-3 border-subtle-t">
+      <button onclick="alert('Worktrees purgados.'); toggleWorktreeDrawer();" class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-white transition">
+        Purgar Worktrees Huérfanos
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 4. MODAL: MODEL HOT-SWAP (100% KEYLESS)                                   -->
+  <!-- ========================================================================= -->
+  <div id="modal-models" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-lg bg-app-surface border-subtle rounded-3xl shadow-modal p-6 space-y-5">
+      <div class="flex items-center justify-between border-subtle-b pb-3">
+        <div class="flex items-center space-x-2">
+          <div class="w-2.5 h-2.5 rounded-full bg-indigo-400"></div>
+          <h3 class="text-sm font-semibold text-white">Gobernanza de Modelos Keyless</h3>
+        </div>
+        <button onclick="closeModal('modal-models')" class="p-1 text-app-muted hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="p-3 rounded-2xl bg-app-card border-subtle flex items-center justify-between">
+          <div>
+            <div class="font-medium text-white">Architect (Cognitivo)</div>
+            <div class="text-[10px] text-app-subtle">epsilon-architect</div>
+          </div>
+          <select class="bg-app-surface border-subtle rounded-xl px-2.5 py-1 text-white text-xs outline-none">
+            <option selected>OpenCode Zen (GLM-4 Free)</option>
+            <option>TokenRouter (DeepSeek-V3 Free)</option>
+          </select>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-app-card border-subtle flex items-center justify-between">
+          <div>
+            <div class="font-medium text-white">Builder (Worktree Aislado)</div>
+            <div class="text-[10px] text-app-subtle">build (muta código)</div>
+          </div>
+          <select onchange="updateModelName(this.value)" class="bg-app-surface border-subtle rounded-xl px-2.5 py-1 text-indigo-400 text-xs font-semibold outline-none">
+            <option selected value="Zen (GLM-4.5)">OpenCode Zen (GLM-4.5 Free)</option>
+            <option value="TokenRouter (GLM-5.2)">TokenRouter (GLM-5.2 Free)</option>
+            <option value="Ollama (Qwen2.5 Local)">Ollama (Qwen2.5 Local)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pt-2 flex items-center justify-between text-xs border-subtle-t">
+        <span class="text-[11px] text-app-subtle">Aplica de inmediato sin reiniciar.</span>
+        <button onclick="closeModal('modal-models')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-medium transition">
+          Guardar Selección
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 5. MODAL: PALETA DE COMANDOS (SPOTLIGHT ⌘K)                               -->
+  <!-- ========================================================================= -->
+  <div id="modal-cmd" class="hidden fixed inset-0 z-50 flex items-start justify-center pt-24 p-4 modal-backdrop">
+    <div class="w-full max-w-lg bg-app-surface border-subtle rounded-3xl shadow-modal overflow-hidden p-2 space-y-1">
+      <div class="p-3 border-subtle-b flex items-center space-x-3">
+        <i data-lucide="search" class="w-4 h-4 text-app-subtle"></i>
+        <input type="text" placeholder="Buscar módulo o acción... (⌘K)" class="bg-transparent text-sm text-white placeholder-app-subtle flex-1 outline-none font-sans">
+        <span class="text-[10px] font-mono text-app-subtle px-1.5 py-0.5 bg-app-card rounded">ESC</span>
+      </div>
+      <div class="p-1 space-y-1 text-xs">
+        <button onclick="switchView('conductor'); closeModal('modal-cmd')" class="w-full text-left px-3 py-2 rounded-xl hover:bg-app-card text-white flex items-center justify-between">
+          <span class="flex items-center space-x-2"><i data-lucide="compass" class="w-3.5 h-3.5 text-indigo-400"></i><span>1. Conductor & Chat</span></span>
+          <span class="text-[10px] font-mono text-app-subtle">Vista</span>
+        </button>
+        <button onclick="switchView('vault'); closeModal('modal-cmd')" class="w-full text-left px-3 py-2 rounded-xl hover:bg-app-card text-white flex items-center justify-between">
+          <span class="flex items-center space-x-2"><i data-lucide="share-2" class="w-3.5 h-3.5 text-purple-400"></i><span>2. Obsidian Graph Vault & Graphiti</span></span>
+          <span class="text-[10px] font-mono text-app-subtle">Vista</span>
+        </button>
+        <button onclick="switchView('swarm'); closeModal('modal-cmd')" class="w-full text-left px-3 py-2 rounded-xl hover:bg-app-card text-white flex items-center justify-between">
+          <span class="flex items-center space-x-2"><i data-lucide="git-merge" class="w-3.5 h-3.5 text-cyan-400"></i><span>3. Swarm DAG & Tareas</span></span>
+          <span class="text-[10px] font-mono text-app-subtle">Vista</span>
+        </button>
+        <button onclick="switchView('diffstudio'); closeModal('modal-cmd')" class="w-full text-left px-3 py-2 rounded-xl hover:bg-app-card text-white flex items-center justify-between">
+          <span class="flex items-center space-x-2"><i data-lucide="code-2" class="w-3.5 h-3.5 text-blue-400"></i><span>4. Diff Studio</span></span>
+          <span class="text-[10px] font-mono text-app-subtle">Vista</span>
+        </button>
+        <button onclick="switchView('hadeslab'); closeModal('modal-cmd')" class="w-full text-left px-3 py-2 rounded-xl hover:bg-app-card text-white flex items-center justify-between">
+          <span class="flex items-center space-x-2"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i><span>5. Hades QA Lab</span></span>
+          <span class="text-[10px] font-mono text-app-subtle">Vista</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 6. JAVASCRIPT: NAVEGACIÓN, CHATS Y MOTOR DEL GRAFO OBSIDIAN / GRAPHITI   -->
+  <!-- ========================================================================= -->
+  <script>
+    lucide.createIcons();
+
+    // 1. Switcher de Vistas Principal
+    function switchView(viewKey) {
+      document.querySelectorAll('.app-view').forEach(v => {
+        v.classList.add('hidden');
+        v.classList.remove('view-enter');
+      });
+
+      const target = document.getElementById('view-' + viewKey);
+      if (target) {
+        target.classList.remove('hidden');
+        target.classList.add('view-enter');
+      }
+
+      // Actualizar estilos activos de sidebar
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.classList.remove('bg-app-card', 'border-subtle', 'text-white');
+        btn.classList.add('text-app-muted');
+      });
+      const activeNav = document.getElementById('nav-' + viewKey);
+      if (activeNav) {
+        activeNav.classList.add('bg-app-card', 'border-subtle', 'text-white');
+        activeNav.classList.remove('text-app-muted');
+      }
+
+      // Si se abre el Vault, inicializar o redimensionar canvas
+      if (viewKey === 'vault') {
+        setTimeout(initObsidianGraph, 50);
+      }
+
+      // Cerrar drawer móvil si aplica
+      const sb = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('mobile-sidebar-backdrop');
+      sb.classList.add('-translate-x-full');
+      backdrop.classList.add('hidden');
+
+      lucide.createIcons();
+    }
+
+    // 2. Selección de Chat Histórico
+    function seleccionarChat(chatId) {
+      document.querySelectorAll('.chat-item').forEach(ci => {
+        ci.classList.remove('bg-app-card', 'border-subtle', 'text-white');
+        ci.classList.add('text-app-muted');
+      });
+
+      const current = document.getElementById('chat-item-' + chatId);
+      if (current) {
+        current.classList.add('bg-app-card', 'border-subtle', 'text-white');
+        current.classList.remove('text-app-muted');
+      }
+
+      const titles = {
+        1: { title: "Aislamiento Dual de Build", tag: "#SPEC-004" },
+        2: { title: "Transporte OpenAPI OpenCode", tag: "#SPEC-003" },
+        3: { title: "ACL Anticorrupción Hades", tag: "#SPEC-002" },
+        4: { title: "Pipeline de Validación Zod 4", tag: "#SPEC-001" },
+      };
+
+      if (titles[chatId]) {
+        document.getElementById('topbar-session-title').textContent = titles[chatId].title;
+        document.getElementById('topbar-spec-tag').textContent = titles[chatId].tag;
+      }
+
+      switchView('conductor');
+    }
+
+    function crearNuevaSesion() {
+      document.getElementById('topbar-session-title').textContent = "Nueva Misión en Descubrimiento";
+      document.getElementById('topbar-spec-tag').textContent = "#SPEC-NUEVA";
+      switchView('conductor');
+    }
+
+    // 3. Responsive Sidebar Móvil
+    function toggleMobileSidebar() {
+      const sb = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('mobile-sidebar-backdrop');
+      const isHidden = sb.classList.contains('-translate-x-full');
+      
+      if (isHidden) {
+        sb.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+      lucide.createIcons();
+    }
+
+    // 4. Drawer de Worktrees
+    function toggleWorktreeDrawer() {
+      document.getElementById('worktree-drawer')?.classList.toggle('hidden');
+      lucide.createIcons();
+    }
+
+    // 5. Modales
+    function openModal(id) {
+      document.getElementById(id)?.classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeModal(id) {
+      document.getElementById(id)?.classList.add('hidden');
+    }
+    function updateModelName(name) {
+      document.getElementById('sidebar-active-model').textContent = name;
+    }
+
+    // 6. Simulación de Build
+    function ejecutarBuildSimulado() {
+      const btn = document.getElementById('conductor-build-btn');
+      btn.innerHTML = `<span class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span> <span>Compilando en Worktree...</span>`;
+      setTimeout(() => {
+        btn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i> <span>Build Aislado Listo</span>`;
+        btn.classList.replace('bg-indigo-600', 'bg-emerald-600');
+        lucide.createIcons();
+      }, 1000);
+    }
+
+    // =========================================================================
+    // 7. MOTOR INTERACTIVO DEL GRAFO OBSIDIAN / GRAPHITI (HTML5 CANVAS 60FPS)
+    // =========================================================================
+    let graphInitialized = false;
+    let canvas, ctx;
+    let nodes = [];
+    let edges = [];
+    let draggedNode = null;
+    let hoveredNode = null;
+    let mouse = { x: 0, y: 0 };
+
+    function initObsidianGraph() {
+      canvas = document.getElementById('obsidian-canvas');
+      if (!canvas) return;
+      ctx = canvas.getContext('2d');
+
+      // Redimensionar según contenedor
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = canvas.parentElement.clientHeight;
+
+      if (!graphInitialized) {
+        // Nodos del Grafo (Arquitectura Epsilon + Specs + ADRs + Hades + Archivos)
+        nodes = [
+          // Hubs Centrales
+          { id: 1, label: 'SystemEpsilon Core', type: 'core', x: canvas.width * 0.5, y: canvas.height * 0.5, r: 18, color: '#6366f1', desc: 'Núcleo hexagonal: orquesta conductor, planes y compuertas.' },
+          { id: 2, label: 'CONSTITUCION.md', type: 'rule', x: canvas.width * 0.5, y: canvas.height * 0.3, r: 14, color: '#ec4899', desc: 'Leyes inviolables: Gratuidad, Keyless, Planos separados.' },
+          { id: 3, label: 'Hades QA (:8787)', type: 'gate', x: canvas.width * 0.72, y: canvas.height * 0.5, r: 16, color: '#10b981', desc: 'Compuerta independiente de runtime, visual y a11y.' },
+          
+          // Specs & Plans
+          { id: 4, label: 'SPEC-004: Aislamiento', type: 'spec', x: canvas.width * 0.35, y: canvas.height * 0.42, r: 13, color: '#a855f7', desc: 'Aislamiento de compilación vía Git Worktrees y Snapshots.' },
+          { id: 5, label: 'PLAN-004 (DAG)', type: 'plan', x: canvas.width * 0.32, y: canvas.height * 0.6, r: 12, color: '#8b5cf6', desc: 'Grafo topológico de 4 pasos sin dependencias circulares.' },
+          { id: 6, label: 'SPEC-003: OpenAPI Server', type: 'spec', x: canvas.width * 0.42, y: canvas.height * 0.75, r: 11, color: '#a855f7', desc: 'Transporte de OpenCode vía servidor y SDK OpenAPI 3.1.' },
+          
+          // ADRs
+          { id: 7, label: 'ADR-0005: Worktree', type: 'adr', x: canvas.width * 0.22, y: canvas.height * 0.35, r: 10, color: '#f59e0b', desc: 'Decisión de aislar mutaciones en árbol secundario.' },
+          { id: 8, label: 'ADR-0007: Keyless', type: 'adr', x: canvas.width * 0.58, y: canvas.height * 0.22, r: 10, color: '#f59e0b', desc: 'Cero claves de pago dentro del sistema.' },
+          { id: 9, label: 'ADR-0008: Transporte', type: 'adr', x: canvas.width * 0.45, y: canvas.height * 0.88, r: 10, color: '#f59e0b', desc: 'Servidor OpenAPI primario con fallback a CLI.' },
+
+          // Archivos de Código
+          { id: 10, label: 'packages/contracts', type: 'file', x: canvas.width * 0.24, y: canvas.height * 0.52, r: 9, color: '#38bdf8', desc: 'Esquemas Zod únicos y tipos de frontera.' },
+          { id: 11, label: 'worktree.ts', type: 'file', x: canvas.width * 0.26, y: canvas.height * 0.7, r: 9, color: '#38bdf8', desc: 'Adaptador de creación de ramas y worktrees.' },
+          { id: 12, label: 'snapshot.ts', type: 'file', x: canvas.width * 0.18, y: canvas.height * 0.65, r: 9, color: '#38bdf8', desc: 'Copia defensiva de archivos no rastreados.' },
+
+          // Agentes y Modelos
+          { id: 13, label: 'Architect (Zen)', type: 'agent', x: canvas.width * 0.45, y: canvas.height * 0.36, r: 11, color: '#c084fc', desc: 'Agente socrático que compila la spec.' },
+          { id: 14, label: 'Builder (Zen)', type: 'agent', x: canvas.width * 0.38, y: canvas.height * 0.55, r: 11, color: '#34d399', desc: 'Agente mutador en worktree aislado.' },
+          { id: 15, label: 'Swarm Integrator', type: 'agent', x: canvas.width * 0.62, y: canvas.height * 0.62, r: 10, color: '#2dd4bf', desc: 'Integración determinista de merges.' },
+        ];
+
+        // Conexiones de grafo
+        edges = [
+          { from: 1, to: 2 },
+          { from: 1, to: 3 },
+          { from: 1, to: 4 },
+          { from: 4, to: 5 },
+          { from: 5, to: 11 },
+          { from: 5, to: 12 },
+          { from: 4, to: 10 },
+          { from: 4, to: 7 },
+          { from: 2, to: 8 },
+          { from: 1, to: 6 },
+          { from: 6, to: 9 },
+          { from: 4, to: 13 },
+          { from: 5, to: 14 },
+          { from: 14, to: 3 },
+          { from: 14, to: 15 },
+          { from: 15, to: 3 },
+          { from: 11, to: 7 },
+        ];
+
+        // Eventos de ratón
+        canvas.addEventListener('mousedown', onMouseDown);
+        canvas.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+
+        graphInitialized = true;
+      }
+
+      requestAnimationFrame(renderGraphLoop);
+    }
+
+    function renderGraphLoop() {
+      if (!ctx || document.getElementById('view-vault').classList.contains('hidden')) return;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Fondo punteado sutil tipo Obsidian
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+      const step = 28;
+      for (let x = 0; x < canvas.width; x += step) {
+        for (let y = 0; y < canvas.height; y += step) {
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+
+      // Dibujar enlaces/aristas
+      edges.forEach(e => {
+        const n1 = nodes.find(n => n.id === e.from);
+        const n2 = nodes.find(n => n.id === e.to);
+        if (!n1 || !n2) return;
+
+        const isHighlighted = hoveredNode && (hoveredNode.id === n1.id || hoveredNode.id === n2.id);
+
+        ctx.beginPath();
+        ctx.moveTo(n1.x, n1.y);
+        ctx.lineTo(n2.x, n2.y);
+        ctx.strokeStyle = isHighlighted ? 'rgba(168, 85, 247, 0.6)' : 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = isHighlighted ? 1.8 : 1;
+        ctx.stroke();
+      });
+
+      // Dibujar Nodos
+      nodes.forEach(n => {
+        const isHovered = hoveredNode && hoveredNode.id === n.id;
+
+        // Halo suave si está en hover
+        if (isHovered) {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r + 6, 0, Math.PI * 2);
+          ctx.fillStyle = n.color + '33';
+          ctx.fill();
+        }
+
+        // Nodo sólido
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.fillStyle = n.color;
+        ctx.shadowColor = n.color;
+        ctx.shadowBlur = isHovered ? 12 : 4;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Borde fino
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#18181c';
+        ctx.stroke();
+
+        // Etiqueta del nodo
+        ctx.font = isHovered ? '600 11px Inter, sans-serif' : '400 10px Inter, sans-serif';
+        ctx.fillStyle = isHovered ? '#ffffff' : '#9a9aa5';
+        ctx.textAlign = 'center';
+        ctx.fillText(n.label, n.x, n.y + n.r + 14);
+      });
+
+      // Física suave de relajación (amortiguación)
+      if (draggedNode) {
+        draggedNode.x += (mouse.x - draggedNode.x) * 0.25;
+        draggedNode.y += (mouse.y - draggedNode.y) * 0.25;
+      }
+
+      requestAnimationFrame(renderGraphLoop);
+    }
+
+    function onMouseDown(e) {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+
+      nodes.forEach(n => {
+        const d = Math.hypot(n.x - mx, n.y - my);
+        if (d <= n.r + 5) {
+          draggedNode = n;
+          actualizarTarjetaNodo(n);
+        }
+      });
+    }
+
+    function onMouseMove(e) {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - rect.left;
+      mouse.y = e.clientY - rect.top;
+
+      let found = null;
+      nodes.forEach(n => {
+        const d = Math.hypot(n.x - mouse.x, n.y - mouse.y);
+        if (d <= n.r + 5) {
+          found = n;
+        }
+      });
+
+      hoveredNode = found;
+      if (found) {
+        actualizarTarjetaNodo(found);
+      }
+    }
+
+    function onMouseUp() {
+      draggedNode = null;
+    }
+
+    function actualizarTarjetaNodo(node) {
+      const card = document.getElementById('vault-node-card');
+      if (!card) return;
+      document.getElementById('vault-node-title').textContent = node.label;
+      document.getElementById('vault-node-type').textContent = `Nodo: ${node.type.toUpperCase()}`;
+      document.getElementById('vault-node-desc').textContent = node.desc;
+      
+      const relCount = edges.filter(e => e.from === node.id || e.to === node.id).length;
+      document.getElementById('vault-node-connections').textContent = `${relCount} Enlaces Relacionales`;
+    }
+
+    function resetGraphPhysics() {
+      graphInitialized = false;
+      initObsidianGraph();
+    }
+
+    // Atajos de teclado
+    window.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        openModal('modal-cmd');
+      }
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+        document.getElementById('worktree-drawer')?.classList.add('hidden');
+      }
+    });
+
+    // Redimensión de ventana para Canvas
+    window.addEventListener('resize', () => {
+      if (canvas && !document.getElementById('view-vault').classList.contains('hidden')) {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+      }
+    });
+  </script>
+</body>
+</html>

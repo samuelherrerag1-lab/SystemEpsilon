@@ -88,7 +88,7 @@ export class PostgresRepository implements EpsilonRepository {
   }
 
   async saveSpec(spec: TechnicalSpec): Promise<TechnicalSpec> {
-    await this.db.insert(s.specs).values({
+    const values = {
       id: spec.id,
       sessionId: spec.sessionId,
       projectId: spec.projectId,
@@ -101,7 +101,23 @@ export class PostgresRepository implements EpsilonRepository {
       openQuestions: spec.openQuestions,
       rawMarkdown: spec.rawMarkdown,
       createdAt: date(spec.createdAt),
-    });
+    };
+    await this.db
+      .insert(s.specs)
+      .values(values)
+      .onConflictDoUpdate({
+        target: s.specs.id,
+        set: {
+          title: spec.title,
+          problem: spec.problem,
+          acceptance: spec.acceptanceCriteria,
+          dataContracts: spec.dataContracts,
+          edgeCases: spec.edgeCases,
+          outOfScope: spec.outOfScope,
+          openQuestions: spec.openQuestions,
+          rawMarkdown: spec.rawMarkdown,
+        },
+      });
     return spec;
   }
   async getSpec(id: string): Promise<TechnicalSpec | null> {
@@ -125,7 +141,7 @@ export class PostgresRepository implements EpsilonRepository {
   }
 
   async savePlan(plan: ExecutionPlan): Promise<ExecutionPlan> {
-    await this.db.insert(s.plans).values({
+    const values = {
       id: plan.id,
       specId: plan.specId,
       projectId: plan.projectId,
@@ -138,7 +154,23 @@ export class PostgresRepository implements EpsilonRepository {
       approvedByUser: plan.approvedByUser,
       createdAt: date(plan.generatedAt),
       updatedAt: new Date(),
-    });
+    };
+    await this.db
+      .insert(s.plans)
+      .values(values)
+      .onConflictDoUpdate({
+        target: s.plans.id,
+        set: {
+          summary: plan.summary,
+          risks: plan.risks,
+          steps: plan.steps,
+          rawMarkdown: plan.rawMarkdown,
+          generatedBy: plan.generatedBy,
+          editedByUser: plan.editedByUser,
+          approvedByUser: plan.approvedByUser,
+          updatedAt: new Date(),
+        },
+      });
     return plan;
   }
   async getPlan(id: string): Promise<ExecutionPlan | null> {

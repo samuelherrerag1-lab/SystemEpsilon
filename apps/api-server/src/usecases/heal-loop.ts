@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentRun, QualityGateResult } from '@epsilon/contracts';
 import { decideGate } from '@epsilon/domain';
+import type { ModelRef } from '@epsilon/opencode';
 import type { AppContext } from '../context.js';
 import { runAgentBuild } from './build-exec.js';
 
@@ -46,7 +47,7 @@ async function getOrVerify(
 export async function runHealLoop(
   ctx: AppContext,
   originRunId: string,
-  opts: { maxAttempts?: number; threshold?: number; model?: string } = {},
+  opts: { maxAttempts?: number; threshold?: number; model?: ModelRef } = {},
 ): Promise<HealLoopResult> {
   const maxAttempts = opts.maxAttempts ?? ctx.config.quality.maxAttempts;
   const threshold = opts.threshold ?? ctx.config.quality.threshold;

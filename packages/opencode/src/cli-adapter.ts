@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import type { StreamEvent } from '@epsilon/contracts';
 import type {
   AgentInfo,
@@ -19,6 +21,20 @@ import type {
 import { parsePlan } from './plan-parser.js';
 import { normalizeEvent } from './event-normalizer.js';
 import { buildArchitectPrompt } from './architect-prompt.js';
+
+/** Resuelve el binario real de OpenCode. Prefiere el .exe para pasar args sin shell. */
+function resolveOpencodeExe(explicit?: string): { bin: string; shell: boolean } {
+  const candidates = [
+    explicit && explicit !== 'opencode' ? explicit : '',
+    process.env.OPENCODE_BIN && process.env.OPENCODE_BIN !== 'opencode' ? process.env.OPENCODE_BIN : '',
+    path.join(process.env.APPDATA ?? '', 'npm', 'node_modules', 'opencode-ai', 'bin', 'opencode.exe'),
+    path.join(process.env.LOCALAPPDATA ?? '', 'npm', 'node_modules', 'opencode-ai', 'bin', 'opencode.exe'),
+  ].filter((c) => c.length > 0);
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return { bin: candidate, shell: false };
+  }
+  return { bin: explicit ?? 'opencode', shell: true };
+}
 
 function extractText(line: string): string {
   if (line.length === 0) return '';
@@ -51,10 +67,14 @@ interface RunResult {
 export class OpencodeCliAdapter
   implements ModelCatalogPort, PlanningAgentPort, ExecutionAgentPort, ArchitectLlmPort
 {
-  constructor(private readonly options: CliOptions = {}) {}
+  private readonly exe: { bin: string; shell: boolean };
+
+  constructor(private readonly options: CliOptions = {}) {
+    this.exe = resolveOpencodeExe(options.bin);
+  }
 
   private get bin(): string {
-    return this.options.bin ?? process.env.OPENCODE_BIN ?? 'opencode';
+    return this.exe.bin;
   }
 
   private spawnEnv(): NodeJS.ProcessEnv {
@@ -63,11 +83,16 @@ export class OpencodeCliAdapter
     return env;
   }
 
+  /** `--auto` solo si el usuario lo habilita explícitamente (OPENCODE_AUTO=true). */
+  private autoArgs(): string[] {
+    return process.env.OPENCODE_AUTO === 'true' ? ['--auto'] : [];
+  }
+
   private run(args: string[], cwd: string, onLine?: (line: string) => void): Promise<RunResult> {
     return new Promise((resolve, reject) => {
       const child = spawn(this.bin, args, {
         cwd,
-        shell: this.bin === 'opencode',
+        shell: this.exe.shell,
         windowsHide: true,
         env: this.spawnEnv(),
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -121,7 +146,7 @@ export class OpencodeCliAdapter
   }
 
   async generatePlan(input: PlanInput): Promise<PlanResult> {
-    const args = ['run', '--agent', input.agent ?? 'epsilon-planner', '--format', 'json', '--dir', input.projectPath];
+    const args = ['run', '--agent', input.agent ?? 'epsilon-planner', '--format', 'json', ...this.autoArgs(), '--dir', input.projectPath];
     if (input.model) args.push('--model', `${input.model.providerId}/${input.model.modelId}`);
     args.push(input.specPrompt);
 
@@ -141,7 +166,7 @@ export class OpencodeCliAdapter
   }
 
   async executeBuild(input: BuildInput, sink: EventSink): Promise<BuildResult> {
-    const args = ['run', '--agent', input.agent ?? 'epsilon-builder', '--format', 'json', '--dir', input.workdir];
+    const args = ['run', '--agent', input.agent ?? 'epsilon-builder', '--format', 'json', ...this.autoArgs(), '--dir', input.workdir];
     if (input.model) args.push('--model', `${input.model.providerId}/${input.model.modelId}`);
     args.push(input.planPrompt);
 
@@ -172,14 +197,15 @@ export class OpencodeCliAdapter
 
   /** Turno del Arquitecto por CLI con streaming real (JSON por línea). */
   async *chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectTextChunk> {
-    const prompt = buildArchitectPrompt(input, true);
-    const args = ['run', '--agent', input.agent ?? 'epsilon-architect', '--format', 'json', '--dir', input.projectPath];
+    const prompt = buildArchitectPrompt(input, !input.opencodeSessionId);
+    const args = ['run', '--agent', input.agent ?? 'epsilon-architect', '--format', 'json', ...this.autoArgs(), '--dir', input.projectPath];
+    if (input.opencodeSessionId) args.push('--session', input.opencodeSessionId);
     if (input.model) args.push('--model', `${input.model.providerId}/${input.model.modelId}`);
     args.push(prompt);
 
     const child = spawn(this.bin, args, {
       cwd: input.projectPath,
-      shell: this.bin === 'opencode',
+      shell: this.exe.shell,
       windowsHide: true,
       env: this.spawnEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -190,6 +216,7 @@ export class OpencodeCliAdapter
     let done = false;
     let code = 0;
     let buffer = '';
+    let capturedSession: string | undefined;
 
     const push = (text: string): void => {
       if (text.length === 0) return;
@@ -198,13 +225,24 @@ export class OpencodeCliAdapter
       wake = null;
     };
 
+    const handleLine = (line: string): void => {
+      if (line.length === 0) return;
+      try {
+        const evt = JSON.parse(line) as { type?: string; sessionID?: string; part?: { type?: string; text?: string } };
+        if (typeof evt.sessionID === 'string' && !capturedSession) capturedSession = evt.sessionID;
+        if (evt.type === 'text' && typeof evt.part?.text === 'string') push(evt.part.text);
+      } catch {
+        if (!line.startsWith('{')) push(line);
+      }
+    };
+
     child.stdout?.on('data', (chunk: Buffer) => {
       buffer += chunk.toString('utf8');
       let idx = buffer.indexOf('\n');
       while (idx >= 0) {
         const line = buffer.slice(0, idx).trim();
         buffer = buffer.slice(idx + 1);
-        push(extractText(line));
+        handleLine(line);
         idx = buffer.indexOf('\n');
       }
     });
@@ -215,7 +253,7 @@ export class OpencodeCliAdapter
       wake = null;
     });
     child.on('close', (c) => {
-      if (buffer.trim().length > 0) push(extractText(buffer.trim()));
+      if (buffer.trim().length > 0) handleLine(buffer.trim());
       code = c ?? 0;
       done = true;
       wake?.();
@@ -229,7 +267,7 @@ export class OpencodeCliAdapter
         });
         continue;
       }
-      yield { text: queue.shift()! };
+      yield { text: queue.shift()!, opencodeSessionId: capturedSession };
     }
     if (code !== 0) throw new Error(`OpenCode arquitecto terminó con código ${code}`);
   }
