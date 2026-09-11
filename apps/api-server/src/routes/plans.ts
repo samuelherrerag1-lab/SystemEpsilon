@@ -9,7 +9,6 @@ import {
 } from '@epsilon/contracts';
 import { assertPlanApprovable } from '@epsilon/domain';
 import type { AppContext } from '../context.js';
-import { store } from '../store.js';
 
 function buildPlanPrompt(specTitle: string, specBody: string, rootPath: string): string {
   return [
@@ -28,9 +27,9 @@ export function planRoutes(ctx: AppContext): Hono {
 
   app.post('/plans', zValidator('json', GeneratePlanRequestSchema), async (c) => {
     const { specId, model } = c.req.valid('json');
-    const spec = store.specs.get(specId);
+    const spec = await ctx.repo.getSpec(specId);
     if (!spec) return c.json({ error: 'not_found', message: 'Spec no encontrada' }, 404);
-    const project = store.projects.get(spec.projectId);
+    const project = await ctx.repo.getProject(spec.projectId);
     if (!project) return c.json({ error: 'not_found', message: 'Proyecto no encontrado' }, 404);
 
     try {
@@ -41,12 +40,12 @@ export function planRoutes(ctx: AppContext): Hono {
         model: model ? { providerId: ctx.config.architect.providerId, modelId: model } : undefined,
       });
 
-      const steps: PlanStep[] = result.draft.steps.map((s, i) => ({
-        id: s.title ? `step-${i + 1}` : `step-${i + 1}`,
-        title: s.title,
-        description: s.description,
-        filesToTouch: s.filesToTouch,
-        dependsOn: s.dependsOn,
+      const steps: PlanStep[] = result.draft.steps.map((step, i) => ({
+        id: `step-${i + 1}`,
+        title: step.title,
+        description: step.description,
+        filesToTouch: step.filesToTouch,
+        dependsOn: step.dependsOn,
         done: false,
       }));
 
@@ -61,10 +60,10 @@ export function planRoutes(ctx: AppContext): Hono {
         generatedBy: 'opencode',
         editedByUser: false,
         approvedByUser: false,
-        generatedAt: store.now(),
+        generatedAt: new Date().toISOString(),
       };
       const validation = assertPlanApprovable(steps);
-      store.savePlan(plan);
+      await ctx.repo.savePlan(plan);
       return c.json({ plan, validation }, 201);
     } catch (err) {
       return c.json(
@@ -74,33 +73,33 @@ export function planRoutes(ctx: AppContext): Hono {
     }
   });
 
-  app.get('/plans/:id', (c) => {
-    const plan = store.plans.get(c.req.param('id'));
+  app.get('/plans/:id', async (c) => {
+    const plan = await ctx.repo.getPlan(c.req.param('id'));
     if (!plan) return c.json({ error: 'not_found', message: 'Plan no encontrado' }, 404);
     return c.json(plan);
   });
 
-  app.put('/plans/:id', zValidator('json', UpdatePlanRequestSchema), (c) => {
-    const plan = store.plans.get(c.req.param('id'));
+  app.put('/plans/:id', zValidator('json', UpdatePlanRequestSchema), async (c) => {
+    const plan = await ctx.repo.getPlan(c.req.param('id'));
     if (!plan) return c.json({ error: 'not_found', message: 'Plan no encontrado' }, 404);
     const body = c.req.valid('json');
     if (body.summary) plan.summary = body.summary;
     if (body.risks) plan.risks = body.risks;
     if (body.steps) plan.steps = body.steps;
     plan.editedByUser = true;
-    store.savePlan(plan);
+    await ctx.repo.savePlan(plan);
     return c.json(plan);
   });
 
-  app.post('/plans/:id/approve', (c) => {
-    const plan = store.plans.get(c.req.param('id'));
+  app.post('/plans/:id/approve', async (c) => {
+    const plan = await ctx.repo.getPlan(c.req.param('id'));
     if (!plan) return c.json({ error: 'not_found', message: 'Plan no encontrado' }, 404);
     const validation = assertPlanApprovable(plan.steps);
     if (!validation.approvable) {
       return c.json({ error: 'PLAN_VALIDATION_FAILED', message: validation.reasons.join(' ') }, 422);
     }
     plan.approvedByUser = true;
-    store.savePlan(plan);
+    await ctx.repo.savePlan(plan);
     return c.json(plan);
   });
 

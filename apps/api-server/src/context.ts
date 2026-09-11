@@ -8,6 +8,7 @@ import {
   type ModelCatalogPort,
   type PlanningAgentPort,
 } from '@epsilon/opencode';
+import { createRepository, type EpsilonRepository, type EventLogPort } from '@epsilon/persistence';
 import { loadConfig, type EpsilonConfig } from './config.js';
 
 export interface AppContext {
@@ -18,7 +19,11 @@ export interface AppContext {
   architect: ArchitectLlmPort;
   isolator: GitWorktreeSnapshotIsolator;
   hades: HadesClient;
+  repo: EpsilonRepository;
+  events: EventLogPort;
+  persistence: 'postgres' | 'memory';
   transport: 'server' | 'cli';
+  close: () => Promise<void>;
 }
 
 async function resolveTransport(config: EpsilonConfig): Promise<'server' | 'cli'> {
@@ -38,8 +43,10 @@ export async function createContext(): Promise<AppContext> {
   const transport = await resolveTransport(config);
   const adapter =
     transport === 'server'
-    ? new OpencodeServerAdapter(config.opencode.serverUrl, config.opencode.password)
-    : new OpencodeCliAdapter({ bin: config.opencode.bin, configDir: config.opencode.configDir });
+      ? new OpencodeServerAdapter(config.opencode.serverUrl, config.opencode.password)
+      : new OpencodeCliAdapter({ bin: config.opencode.bin, configDir: config.opencode.configDir });
+
+  const persistence = await createRepository(config.databaseUrl);
 
   return {
     config,
@@ -50,5 +57,9 @@ export async function createContext(): Promise<AppContext> {
     architect: adapter,
     isolator: new GitWorktreeSnapshotIsolator(config.isolation.epsilonDir),
     hades: new HadesClient(config.hades.url),
+    repo: persistence.repo,
+    events: persistence.events,
+    persistence: persistence.kind,
+    close: persistence.close,
   };
 }

@@ -5,55 +5,69 @@ import { randomUUID } from 'node:crypto';
 import {
   ChatRequestSchema,
   CreateSessionRequestSchema,
+  type ChatMessage,
+  type ChatSession,
   type TechnicalSpec,
 } from '@epsilon/contracts';
 import { specReadiness, transition } from '@epsilon/domain';
 import type { AppContext } from '../context.js';
 import { deterministicReply } from '../architect.js';
-import { store } from '../store.js';
 
 export function sessionRoutes(ctx: AppContext): Hono {
   const app = new Hono();
 
-  app.post('/sessions', zValidator('json', CreateSessionRequestSchema), (c) => {
+  app.post('/sessions', zValidator('json', CreateSessionRequestSchema), async (c) => {
     const { projectId, agent, model } = c.req.valid('json');
-    if (!store.projects.has(projectId)) {
-      return c.json({ error: 'not_found', message: 'Proyecto no encontrado' }, 404);
-    }
-    const session = store.createSession(projectId, agent ?? 'epsilon-architect', model);
+    const project = await ctx.repo.getProject(projectId);
+    if (!project) return c.json({ error: 'not_found', message: 'Proyecto no encontrado' }, 404);
+    const now = new Date().toISOString();
+    const session: ChatSession = {
+      id: randomUUID(),
+      projectId,
+      phase: 'DISCOVERY',
+      agent: agent ?? 'epsilon-architect',
+      model,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await ctx.repo.createSession(session);
     return c.json(session, 201);
   });
 
-  app.get('/sessions/:id', (c) => {
-    const session = store.sessions.get(c.req.param('id'));
+  app.get('/sessions/:id', async (c) => {
+    const session = await ctx.repo.getSession(c.req.param('id'));
     if (!session) return c.json({ error: 'not_found', message: 'Sesión no encontrada' }, 404);
-    return c.json({ session, messages: store.messages.get(session.id) ?? [] });
+    return c.json({ session, messages: await ctx.repo.listMessages(session.id) });
   });
 
-  /**
-   * Turno del Arquitecto (Capa 1) con streaming SSE.
-   * Usa el agente `epsilon-architect` vía OpenCode (keyless). Si OpenCode no está
-   * disponible, cae al entrevistador determinista y lo declara (Ley 8).
-   */
-  app.post('/sessions/:id/chat', zValidator('json', ChatRequestSchema), (c) => {
-    const session = store.sessions.get(c.req.param('id'));
+  /** Turno del Arquitecto (Capa 1) con streaming SSE. Keyless. */
+  app.post('/sessions/:id/chat', zValidator('json', ChatRequestSchema), async (c) => {
+    const session = await ctx.repo.getSession(c.req.param('id'));
     if (!session) return c.json({ error: 'not_found', message: 'Sesión no encontrada' }, 404);
-    const project = store.projects.get(session.projectId);
+    const project = await ctx.repo.getProject(session.projectId);
     if (!project) return c.json({ error: 'not_found', message: 'Proyecto no encontrado' }, 404);
 
     const { message } = c.req.valid('json');
-    const userMessage = store.addMessage(session.id, 'user', message);
+    const now = new Date().toISOString();
+    const userMessage: ChatMessage = {
+      id: randomUUID(),
+      sessionId: session.id,
+      role: 'user',
+      content: message,
+      phase: session.phase,
+      specCandidate: false,
+      createdAt: now,
+    };
+    await ctx.repo.addMessage(userMessage);
 
-    const priorMessages = (store.messages.get(session.id) ?? [])
+    const priorMessages = (await ctx.repo.listMessages(session.id))
       .filter((m) => m.id !== userMessage.id && m.role !== 'system')
       .map((m) => ({ role: m.role === 'user' ? ('user' as const) : ('architect' as const), content: m.content }));
 
-    const binding = store.roles.get('architect');
+    const binding = await ctx.repo.getRole('architect');
     const agent = binding?.agent ?? 'epsilon-architect';
-    const model = binding?.modelId
-      ? { providerId: binding.providerId, modelId: binding.modelId }
-      : undefined;
-    const opencodeSessionId = store.opencodeSessions.get(session.id);
+    const model = binding?.modelId ? { providerId: binding.providerId, modelId: binding.modelId } : undefined;
+    const opencodeSessionId = await ctx.repo.getOpencodeSession(session.id);
 
     return streamSSE(c, async (stream) => {
       let full = '';
@@ -65,9 +79,9 @@ export function sessionRoutes(ctx: AppContext): Hono {
           agent,
           model,
           history: priorMessages,
-          opencodeSessionId,
+          opencodeSessionId: opencodeSessionId ?? undefined,
         })) {
-          if (chunk.opencodeSessionId) store.opencodeSessions.set(session.id, chunk.opencodeSessionId);
+          if (chunk.opencodeSessionId) await ctx.repo.setOpencodeSession(session.id, chunk.opencodeSessionId);
           full += chunk.text;
           await stream.writeSSE({ event: 'token', data: JSON.stringify({ text: chunk.text }) });
         }
@@ -82,11 +96,22 @@ export function sessionRoutes(ctx: AppContext): Hono {
       }
 
       const specCandidate = /```spec/i.test(full);
-      const architectMessage = store.addMessage(session.id, 'architect', full, specCandidate);
+      const architectMessage: ChatMessage = {
+        id: randomUUID(),
+        sessionId: session.id,
+        role: 'architect',
+        content: full,
+        phase: specCandidate && session.phase === 'DISCOVERY' ? 'SPEC_READY' : session.phase,
+        specCandidate,
+        createdAt: new Date().toISOString(),
+      };
+      await ctx.repo.addMessage(architectMessage);
+
       if (specCandidate && session.phase === 'DISCOVERY') {
         session.phase = transition('DISCOVERY', 'SPEC_READY');
       }
-      session.updatedAt = store.now();
+      session.updatedAt = new Date().toISOString();
+      await ctx.repo.saveSession(session);
 
       await stream.writeSSE({
         event: 'done',
@@ -95,10 +120,11 @@ export function sessionRoutes(ctx: AppContext): Hono {
     });
   });
 
-  app.post('/sessions/:id/spec', (c) => {
-    const session = store.sessions.get(c.req.param('id'));
+  app.post('/sessions/:id/spec', async (c) => {
+    const session = await ctx.repo.getSession(c.req.param('id'));
     if (!session) return c.json({ error: 'not_found', message: 'Sesión no encontrada' }, 404);
-    const lastArchitect = [...(store.messages.get(session.id) ?? [])].reverse().find((m) => m.role === 'architect');
+    const messages = await ctx.repo.listMessages(session.id);
+    const lastArchitect = [...messages].reverse().find((m) => m.role === 'architect');
     const spec: TechnicalSpec = {
       id: randomUUID(),
       sessionId: session.id,
@@ -111,13 +137,11 @@ export function sessionRoutes(ctx: AppContext): Hono {
       outOfScope: [],
       openQuestions: [],
       rawMarkdown: lastArchitect?.content ?? '',
-      createdAt: store.now(),
+      createdAt: new Date().toISOString(),
     };
     const readiness = specReadiness({ acceptanceCriteria: spec.acceptanceCriteria, openQuestions: spec.openQuestions });
-    if (!readiness.ready) {
-      return c.json({ error: 'spec_not_ready', message: readiness.reasons.join(' ') }, 422);
-    }
-    store.saveSpec(spec);
+    if (!readiness.ready) return c.json({ error: 'spec_not_ready', message: readiness.reasons.join(' ') }, 422);
+    await ctx.repo.saveSpec(spec);
     return c.json(spec, 201);
   });
 

@@ -3,31 +3,26 @@ import { cors } from 'hono/cors';
 import { serve } from '@hono/node-server';
 import { AgentRoleSchema } from '@epsilon/contracts';
 import { isEpsilonError } from '@epsilon/domain';
-import { createContext } from './context.js';
+import { createContext, type AppContext } from './context.js';
 import { metaRoutes } from './routes/meta.js';
 import { projectRoutes } from './routes/projects.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { planRoutes } from './routes/plans.js';
 import { buildRoutes } from './routes/builds.js';
 import { modelRoutes } from './routes/models.js';
-import { store } from './store.js';
 
-function seedRoles(): void {
+async function seedRoles(ctx: AppContext): Promise<void> {
   for (const role of AgentRoleSchema.options) {
-    if (!store.roles.has(role)) {
-      store.roles.set(role, {
-        role,
-        providerId: 'opencode',
-        modelId: '',
-        agent: `epsilon-${role}`,
-      });
+    const existing = await ctx.repo.getRole(role);
+    if (!existing) {
+      await ctx.repo.setRole({ role, providerId: 'opencode', modelId: '', agent: `epsilon-${role}` });
     }
   }
 }
 
 async function main(): Promise<void> {
   const ctx = await createContext();
-  seedRoles();
+  await seedRoles(ctx);
 
   const app = new Hono();
   app.use('*', cors({ origin: `http://localhost:${ctx.config.dashboardPort}` }));
@@ -43,16 +38,20 @@ async function main(): Promise<void> {
 
   app.onError((err, c) => {
     const status = isEpsilonError(err) ? 422 : 500;
-    return c.json(
-      { error: isEpsilonError(err) ? err.code : 'INTERNAL', message: err.message },
-      status,
-    );
+    return c.json({ error: isEpsilonError(err) ? err.code : 'INTERNAL', message: err.message }, status);
   });
 
-  serve({ fetch: app.fetch, port: ctx.config.port, hostname: '127.0.0.1' }, (info) => {
+  const server = serve({ fetch: app.fetch, port: ctx.config.port, hostname: '127.0.0.1' }, (info) => {
     console.log(`[epsilon-api] escuchando en http://127.0.0.1:${info.port}`);
-    console.log(`[epsilon-api] transporte OpenCode: ${ctx.transport} · keyless: sí`);
+    console.log(`[epsilon-api] transporte=${ctx.transport} · persistencia=${ctx.persistence} · keyless=sí`);
   });
+
+  const shutdown = async (): Promise<void> => {
+    server.close();
+    await ctx.close().catch(() => undefined);
+  };
+  process.on('SIGINT', () => void shutdown().then(() => process.exit(0)));
+  process.on('SIGTERM', () => void shutdown().then(() => process.exit(0)));
 }
 
 main().catch((err) => {

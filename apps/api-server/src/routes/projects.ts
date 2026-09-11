@@ -2,9 +2,9 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { CreateProjectRequestSchema } from '@epsilon/contracts';
+import { randomUUID } from 'node:crypto';
+import { CreateProjectRequestSchema, type Project } from '@epsilon/contracts';
 import type { AppContext } from '../context.js';
-import { store } from '../store.js';
 
 function detectStack(rootPath: string): { isGitRepo: boolean; stack: string[] } {
   const isGitRepo = existsSync(path.join(rootPath, '.git'));
@@ -23,37 +23,43 @@ function detectStack(rootPath: string): { isGitRepo: boolean; stack: string[] } 
       if (deps.next) stack.push('next');
       if (deps.hono) stack.push('hono');
     } catch {
-      // package.json ilegible; se ignora el detalle
+      // package.json ilegible
     }
   }
   return { isGitRepo, stack };
 }
 
-export function projectRoutes(_ctx: AppContext): Hono {
+export function projectRoutes(ctx: AppContext): Hono {
   const app = new Hono();
 
-  app.get('/projects', (c) => c.json([...store.projects.values()]));
+  app.get('/projects', async (c) => c.json(await ctx.repo.listProjects()));
 
-  app.get('/projects/:id', (c) => {
-    const project = store.projects.get(c.req.param('id'));
+  app.get('/projects/:id', async (c) => {
+    const project = await ctx.repo.getProject(c.req.param('id'));
     if (!project) return c.json({ error: 'not_found', message: 'Proyecto no encontrado' }, 404);
     return c.json(project);
   });
 
-  app.post(
-    '/projects',
-    zValidator('json', CreateProjectRequestSchema),
-    (c) => {
-      const { name, rootPath } = c.req.valid('json');
-      const resolved = path.resolve(rootPath);
-      if (!existsSync(resolved) || !statSync(resolved).isDirectory()) {
-        return c.json({ error: 'invalid_path', message: `La ruta no existe: ${resolved}` }, 422);
-      }
-      const { isGitRepo, stack } = detectStack(resolved);
-      const project = store.createProject(name, resolved, isGitRepo, stack);
-      return c.json(project, 201);
-    },
-  );
+  app.post('/projects', zValidator('json', CreateProjectRequestSchema), async (c) => {
+    const { name, rootPath } = c.req.valid('json');
+    const resolved = path.resolve(rootPath);
+    if (!existsSync(resolved) || !statSync(resolved).isDirectory()) {
+      return c.json({ error: 'invalid_path', message: `La ruta no existe: ${resolved}` }, 422);
+    }
+    const { isGitRepo, stack } = detectStack(resolved);
+    const now = new Date().toISOString();
+    const project: Project = {
+      id: randomUUID(),
+      name,
+      rootPath: resolved,
+      isGitRepo,
+      detectedStack: stack,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await ctx.repo.createProject(project);
+    return c.json(project, 201);
+  });
 
   return app;
 }

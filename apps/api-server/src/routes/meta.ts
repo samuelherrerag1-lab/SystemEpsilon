@@ -13,6 +13,7 @@ export function metaRoutes(ctx: AppContext): Hono {
       contractsVersion: CONTRACTS_VERSION,
       keyless: true,
       transport: ctx.transport,
+      persistence: ctx.persistence,
       opencode: { transport: ctx.transport, url: ctx.config.opencode.serverUrl },
       hades: { url: ctx.config.hades.url, healthy: hadesHealthy },
       quality: ctx.config.quality,

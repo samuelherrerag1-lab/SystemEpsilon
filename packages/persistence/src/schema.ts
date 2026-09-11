@@ -38,6 +38,7 @@ export const chatSessions = pgTable('chat_sessions', {
   agent: text('agent').notNull(),
   model: text('model'),
   title: text('title'),
+  opencodeSessionId: text('opencode_session_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

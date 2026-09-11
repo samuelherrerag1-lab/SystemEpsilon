@@ -1,16 +1,12 @@
 import type { StreamEvent } from '@epsilon/contracts';
+import type { EventLogPort } from './repository.js';
 
-/**
- * Event log append-only (ADR-0015). En memoria para F1; la persistencia real va a
- * stream_events (Postgres) manteniendo la misma interfaz.
- */
-type Listener = (event: StreamEvent) => void;
-
-export class EventLog {
+/** Event log en memoria (fallback). Mantiene la semántica de append + replay. */
+export class MemoryEventLog implements EventLogPort {
   private readonly events = new Map<string, StreamEvent[]>();
-  private readonly listeners = new Map<string, Set<Listener>>();
+  private readonly listeners = new Map<string, Set<(event: StreamEvent) => void>>();
 
-  append(event: Omit<StreamEvent, 'seq'> & { seq?: number }): StreamEvent {
+  async append(event: Omit<StreamEvent, 'seq'> & { seq?: number }): Promise<StreamEvent> {
     const list = this.events.get(event.runId) ?? [];
     const seq = event.seq ?? list.length;
     const full: StreamEvent = { ...event, seq };
@@ -20,11 +16,11 @@ export class EventLog {
     return full;
   }
 
-  list(runId: string, sinceSeq = 0): StreamEvent[] {
+  async list(runId: string, sinceSeq = 0): Promise<StreamEvent[]> {
     return (this.events.get(runId) ?? []).filter((e) => e.seq >= sinceSeq);
   }
 
-  subscribe(runId: string, listener: Listener): () => void {
+  subscribe(runId: string, listener: (event: StreamEvent) => void): () => void {
     let set = this.listeners.get(runId);
     if (!set) {
       set = new Set();
@@ -34,5 +30,3 @@ export class EventLog {
     return () => set?.delete(listener);
   }
 }
-
-export const eventLog = new EventLog();
