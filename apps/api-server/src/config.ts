@@ -11,6 +11,8 @@ export interface EpsilonConfig {
     bin: string;
     password?: string;
     configDir: string;
+    runtimeConfig: string;
+    enableMcp: boolean;
   };
   architect: { providerId: string; modelId: string };
   hades: { url: string; managed: boolean; allowedRoots: string[] };
@@ -34,6 +36,8 @@ export function loadConfig(env = process.env): EpsilonConfig {
       bin: env.OPENCODE_BIN ?? 'opencode',
       password: env.OPENCODE_SERVER_PASSWORD,
       configDir: env.OPENCODE_CONFIG_DIR ?? defaultConfigDir,
+      runtimeConfig: env.OPENCODE_RUNTIME_CONFIG ?? path.join(repoRoot, 'config', 'opencode-runtime.json'),
+      enableMcp: env.OPENCODE_ENABLE_MCP === 'true',
     },
     architect: {
       providerId: env.ARCHITECT_PROVIDER ?? 'opencode',

@@ -55,6 +55,7 @@ Detalle completo en [CONSTITUCIÓN](docs/CONSTITUCION.md).
 | 20 | [Observabilidad](docs/20-OBSERVABILIDAD-Y-ERRORES.md) | Logs, errores, auditoría |
 | 21 | [Análisis de robustez (Antigravity)](docs/21-ANALISIS-DE-ROBUSTEZ-Y-PROPUESTAS-TECNOLOGICAS.md) | Propuestas tecnológicas y hardening |
 | 22 | [Vault & Graphiti](docs/22-VAULT-Y-GRAPHITI.md) | Grafo de conocimiento (Obsidian/Graphiti) |
+| 23 | [Herramientas, MCP y conocimiento](docs/23-HERRAMIENTAS-MCP-Y-CONOCIMIENTO.md) | MCP/plugins/custom tools catalogo (keyless) |
 | — | [Sonda F0 de OpenCode](docs/OPENCODE_F0_PROBE.md) | Evidencia real del ejecutor (agentes, errores) |
 | — | [Esquema de eventos](docs/OPENCODE_EVENT_SCHEMA.md) | JSON de OpenCode (`--format json`) |
 

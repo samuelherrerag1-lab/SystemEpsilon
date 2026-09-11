@@ -1,0 +1,53 @@
+# 23 — Herramientas, MCP y conocimiento externo
+
+> Cómo darle a Epsilon **más capacidad** sin romper la **Ley 1 (keyless)**: los agentes pueden usar MCP servers, plugins y custom tools de OpenCode. Este doc cataloga los mejores y cómo activarlos.
+
+## 1. Cómo se inyectan
+
+- OpenCode soporta tres extensiones: **MCP servers** (`mcp` en la config), **plugins** (`plugin`) y **custom tools** (`.opencode/tools/*.ts`).
+- Epsilon pasa a los agentes su config adicional vía `OPENCODE_CONFIG`:
+  - Archivo: `config/opencode-runtime.json` (por defecto, con MCP **deshabilitados**).
+  - Activación: `OPENCODE_ENABLE_MCP=true` en `.env`.
+  - Ruta configurable: `OPENCODE_RUNTIME_CONFIG=`.
+- Los agentes `epsilon-*` se exponen con `OPENCODE_CONFIG_DIR` (ver `docs/16`).
+
+> **Opt-in por diseño:** MCP añade contexto y puede requerir red; por eso viene **deshabilitado**. Se activa solo cuando el usuario lo decide.
+
+## 2. Catálogo de herramientas recomendadas (2026)
+
+| Herramienta | Tipo | Keyless | Para qué | Notas |
+|---|---|---|---|---|
+| **Context7** (`@upstash/context7-mcp`) | MCP local | ✅ sin API key | Docs actualizadas de librerías → menos alucinación en el builder | Muy alto valor para plan/build |
+| **Filesystem** (`@modelcontextprotocol/server-filesystem`) | MCP local | ✅ | Lectura/escritura **scoped** a directorios permitidos | Pasar solo rutas necesarias |
+| **Memory** (`@modelcontextprotocol/server-memory`) | MCP local | ✅ | Grafo de conocimiento local (entidades/relaciones) entre sesiones | Complementa el Vault |
+| **Playwright MCP** (Microsoft) | MCP local | ✅ | QA de navegador, formularios, a11y | Alternativa propia de la futura conexión con Hades |
+| **GitHub MCP** (oficial) | MCP | ⚠️ token | Repos, PRs, issues, búsqueda de código | Útil para revisar cambios |
+| **Postgres MCP** (oficial) | MCP local | ✅ | Introspección de esquema (read-only) | Para el propio Postgres de Epsilon |
+| **Brave Search** (oficial) | MCP | ⚠️ key (free tier) | Búsqueda web determinista | El usuario ya tiene webfetch/websearch |
+| **codebase-memory-mcp** | MCP local | ✅ | Grafo de código (funciones/clases/llamadas) vía Tree-sitter, 158 lenguajes | Alimenta el Vault con estructura de código |
+| **Memory Vault** | Servicio | ✅ self-host | Postgres+pgvector, búsqueda híbrida, MCP | Opción si se quiere RAG persistente |
+
+## 3. Plugin de OpenCode (custom tools)
+
+Se pueden añadir herramientas propias en `.opencode/tools/*.ts` (p. ej. consultar el Vault o el grafo de Epsilon durante un build). Ejemplo de alto valor: una tool `epsilon_vault_search` para que el planner consulte decisiones previas.
+
+## 4. Estado en Epsilon
+
+| Capacidad | Estado |
+|---|---|
+| Inyección de `OPENCODE_CONFIG` (MCP/plugins) | ✅ implementada (opt-in) |
+| `config/opencode-runtime.json` (Context7, Memory) | ✅ (deshabilitados por defecto) |
+| Agentes `epsilon-*` accesibles en el target | ✅ (`OPENCODE_CONFIG_DIR`) |
+| UI para activar/desactivar MCP | ⏳ futuro (ajustes en dashboard) |
+| Ingesta del grafo de código al Vault (`codebase-memory-mcp`) | ⏳ futuro |
+
+## 5. Recomendaciones
+
+1. Activar **Context7** para `epsilon-planner` y `epsilon-builder` (docs vivas) cuando haya red.
+2. Activar **Filesystem** scoped al proyecto objetivo si el agente debe leer fuera del worktree (raro; el worktree ya basta).
+3. Explorar **codebase-memory-mcp** para poblar el **Vault** con nodos de código real (funciones/clases), llevando Graphiti más allá de la metadata de Epsilon.
+
+> Todo lo anterior respeta la **Ley 1**: por defecto keyless; si una herramienta requiere clave (GitHub/Brave), se configura **dentro de OpenCode**, no en Epsilon.
+
+---
+[← Vault & Graphiti](22-VAULT-Y-GRAPHITI.md) · [Índice](../README.md)

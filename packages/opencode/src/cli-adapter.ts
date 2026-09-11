@@ -52,6 +52,8 @@ export interface CliOptions {
   cwdFallback?: string;
   /** Directorio de config de OpenCode que expone los agentes epsilon-* en el proyecto objetivo. */
   configDir?: string;
+  /** Config adicional (OpenCode `OPENCODE_CONFIG`) para MCP/plugins. Opcional. */
+  runtimeConfig?: string;
 }
 
 interface RunResult {
@@ -80,6 +82,7 @@ export class OpencodeCliAdapter
   private spawnEnv(): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = { ...process.env, OPENCODE: '1' };
     if (this.options.configDir) env.OPENCODE_CONFIG_DIR = this.options.configDir;
+    if (this.options.runtimeConfig) env.OPENCODE_CONFIG = this.options.runtimeConfig;
     return env;
   }
 

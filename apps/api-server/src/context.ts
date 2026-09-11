@@ -45,8 +45,12 @@ export async function createContext(): Promise<AppContext> {
   const transport = await resolveTransport(config);
   const adapter =
     transport === 'server'
-      ? new OpencodeServerAdapter(config.opencode.serverUrl, config.opencode.password)
-      : new OpencodeCliAdapter({ bin: config.opencode.bin, configDir: config.opencode.configDir });
+    ? new OpencodeServerAdapter(config.opencode.serverUrl, config.opencode.password)
+    : new OpencodeCliAdapter({
+        bin: config.opencode.bin,
+        configDir: config.opencode.configDir,
+        runtimeConfig: config.opencode.enableMcp ? config.opencode.runtimeConfig : undefined,
+      });
 
   const persistence = await createRepository(config.databaseUrl);
 
