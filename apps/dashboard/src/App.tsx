@@ -332,6 +332,11 @@ export default function App() {
         {error && (
           <div className="mx-4 mt-2 rounded-xl px-3 py-2 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20">{error}</div>
         )}
+        {meta && meta.persistence === 'memory' && (
+          <div className="mx-4 mt-2 rounded-xl px-3 py-2 text-xs text-amber-200 bg-amber-500/10 border border-amber-500/20">
+            Modo volátil: Postgres no conectado. Los datos (proyectos, sesiones, runs) se pierden al reiniciar.
+          </div>
+        )}
 
         {!project ? (
           <div className="flex-1 grid place-items-center p-8">

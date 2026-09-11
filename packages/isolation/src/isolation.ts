@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { copyFile, mkdir, readdir, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -23,6 +24,7 @@ export interface PrepareResult {
 export interface IsolationPort {
   prepare(projectPath: string, runId: string): Promise<PrepareResult>;
   finish(workdir: string, keep: boolean): Promise<void>;
+  cleanup(projectPath: string, info: IsolationInfo, keep: boolean): Promise<void>;
   rollback(projectPath: string, info: IsolationInfo): Promise<void>;
 }
 
@@ -40,32 +42,46 @@ const IGNORED = new Set([
   '.epsilon',
 ]);
 
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/** Reintenta con backoff exponencial (tolera EBUSY/EPERM transitorios en NTFS). */
+export async function retryWithBackoff<T>(fn: () => Promise<T>, attempts = 6, baseMs = 150): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      last = err;
+      await sleep(baseMs * 2 ** i);
+    }
+  }
+  throw last;
+}
+
 function snapshotFilter(src: string): boolean {
   return !IGNORED.has(path.basename(src));
 }
 
 /**
- * Copia recursiva que respeta la ignore-list. Se implementa a mano (en vez de
- * `cpSync`) porque el destino vive dentro del proyecto y `cpSync` se niega a
- * copiar un directorio en su propio subárbol. Aquí el subtree `.epsilon` se omite.
+ * Copia recursiva asíncrona que respeta la ignore-list. El destino vive dentro
+ * del proyecto, por eso se omite el subtree `.epsilon`.
  */
-function copyTree(src: string, dest: string, filter: (src: string) => boolean): void {
-  mkdirSync(dest, { recursive: true });
-  for (const entry of readdirSync(src, { withFileTypes: true })) {
+async function copyTree(src: string, dest: string, filter: (src: string) => boolean): Promise<void> {
+  await mkdir(dest, { recursive: true });
+  const entries = await readdir(src, { withFileTypes: true });
+  for (const entry of entries) {
     const from = path.join(src, entry.name);
     if (!filter(from)) continue;
     const to = path.join(dest, entry.name);
-    if (entry.isDirectory()) {
-      copyTree(from, to, filter);
-    } else if (entry.isFile()) {
-      copyFileSync(from, to);
-    }
+    if (entry.isDirectory()) await copyTree(from, to, filter);
+    else if (entry.isFile()) await copyFile(from, to);
   }
 }
 
 /**
- * Aislamiento de build con git worktree + snapshot de sistema de archivos. ADR-0005 / docs/08.
- * Keyless. Nunca toca el árbol principal (salvo el snapshot, que vive en .epsilon).
+ * Aislamiento de build con git worktree + snapshot de archivos (ADR-0005 / docs/08).
+ * Windows-hardened: `git worktree remove --force`, `git branch -D`, `worktree prune`
+ * y reintentos con backoff (EBUSY/EPERM). Keyless.
  */
 export class GitWorktreeSnapshotIsolator implements IsolationPort {
   constructor(private readonly epsilonDir = '.epsilon') {}
@@ -83,16 +99,15 @@ export class GitWorktreeSnapshotIsolator implements IsolationPort {
     const strategy: IsolationStrategy = isGit ? 'git-worktree+snapshot' : 'snapshot';
     const info: IsolationInfo = { strategy };
 
-    // Snapshot SIEMPRE (incluye archivos ignorados por git).
     const snapshotPath = path.join(this.epsilonPath(projectPath), 'snapshots', runId);
-    copyTree(projectPath, snapshotPath, snapshotFilter);
+    await copyTree(projectPath, snapshotPath, snapshotFilter);
     info.snapshotPath = snapshotPath;
 
     let workdir = projectPath;
     if (isGit) {
       const worktreePath = path.join(this.epsilonPath(projectPath), 'worktrees', runId);
       const branch = `epsilon/${runId}`;
-      mkdirSync(path.dirname(worktreePath), { recursive: true });
+      await mkdir(path.dirname(worktreePath), { recursive: true });
       await execFileAsync('git', ['worktree', 'prune'], { cwd: projectPath }).catch(() => undefined);
       const { stdout } = await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: projectPath });
       info.baseCommit = stdout.trim();
@@ -105,15 +120,34 @@ export class GitWorktreeSnapshotIsolator implements IsolationPort {
     return { workdir, info };
   }
 
+  /** Limpieza tolerante: elimina el worktree con git y borra la rama temporal. */
+  async cleanup(projectPath: string, info: IsolationInfo, keep: boolean): Promise<void> {
+    if (keep) return;
+    if (info.worktreePath) {
+      await retryWithBackoff(async () => {
+        try {
+          await execFileAsync('git', ['worktree', 'remove', '--force', info.worktreePath!], { cwd: projectPath });
+        } catch {
+          await rm(info.worktreePath!, { recursive: true, force: true });
+        }
+      }).catch(() => undefined);
+    }
+    if (info.branch) {
+      await execFileAsync('git', ['branch', '-D', info.branch], { cwd: projectPath }).catch(() => undefined);
+    }
+    await execFileAsync('git', ['worktree', 'prune'], { cwd: projectPath }).catch(() => undefined);
+  }
+
+  /** Compat: limpieza directa de un workdir aislado. */
   async finish(workdir: string, keep: boolean): Promise<void> {
     if (keep) return;
     if (workdir.includes(`${path.sep}.epsilon${path.sep}`)) {
-      rmSync(workdir, { recursive: true, force: true });
+      await retryWithBackoff(() => rm(workdir, { recursive: true, force: true })).catch(() => undefined);
     }
   }
 
   async rollback(projectPath: string, info: IsolationInfo): Promise<void> {
     if (!info.snapshotPath || !existsSync(info.snapshotPath)) return;
-    copyTree(info.snapshotPath, projectPath, snapshotFilter);
+    await retryWithBackoff(() => copyTree(info.snapshotPath!, projectPath, snapshotFilter));
   }
 }

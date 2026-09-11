@@ -57,6 +57,7 @@ Detalle completo en [CONSTITUCIÓN](docs/CONSTITUCION.md).
 | 22 | [Vault & Graphiti](docs/22-VAULT-Y-GRAPHITI.md) | Grafo de conocimiento (Obsidian/Graphiti) |
 | 23 | [Herramientas, MCP y conocimiento](docs/23-HERRAMIENTAS-MCP-Y-CONOCIMIENTO.md) | MCP/plugins/custom tools catalogo (keyless) |
 | 24 | [Auditoría, mejoras y roadmap](docs/24-MEJORAS-Y-ROADMAP.md) | Bugs visuales, mejoras arquitectónicas y backlog |
+| 25 | [Remediación QA (Antigravity)](docs/25-REMEDIACION-QA.md) | Hallazgos del informe y qué se implementó |
 | — | [Sonda F0 de OpenCode](docs/OPENCODE_F0_PROBE.md) | Evidencia real del ejecutor (agentes, errores) |
 | — | [Esquema de eventos](docs/OPENCODE_EVENT_SCHEMA.md) | JSON de OpenCode (`--format json`) |
 

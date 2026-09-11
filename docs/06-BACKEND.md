@@ -63,7 +63,7 @@ apps/api-server/
 | POST | `/api/builds/:runId/autoheal` | Bucle de auto-corrección interno (F6) | **SSE** (mismo stream) |
 | POST | `/api/builds/:runId/certify` | Hades (opcional, diferido, entrante) | — |
 | GET | `/api/builds/:runId/gate` | Último `QualityGateResult` | — |
-| POST | `/api/builds/:runId/abort` | Cancelar | — |
+| POST | `/api/builds/:runId/abort` · `/cancel` | Cancelar (mata el árbol de OpenCode y limpia el worktree) | — |
 | GET | `/api/models` · POST `/api/models/refresh` | Registro de modelos (keyless) | — |
 | GET/PUT | `/api/roles` · `/api/roles/:role` | Enlaces de rol (hot-swap) | — |
 | POST | `/api/qa/intake` | **QA entrante** (Hades → Epsilon) | — |

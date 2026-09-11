@@ -23,6 +23,7 @@ git worktree add ".epsilon/worktrees/<runId>" -b "epsilon/<runId>" <baseRef>
 git worktree prune   # limpieza defensiva previa
 ```
 - **Candado por proyecto:** antes de crear/eliminar worktrees se toma un **Postgres advisory lock** (`pg_try_advisory_lock(hashtext(:projectId))`) para evitar corrupción del índice git (`index.lock`) o `EBUSY` en Windows (antivirus, indexadores, file watchers de Vite/TS).
+- **Limpieza endurecida (Windows):** al descartar un run se ejecuta `git worktree remove --force` + `git branch -D` + `git worktree prune`, envuelto en **reintentos con backoff** (`retryWithBackoff`) para tolerar `EBUSY/EPERM`.
 - **Reintentos con backoff exponencial** al borrar worktrees/snapshots; desconectar observadores de archivos antes de eliminar.
 - El build corre en el worktree (`--dir`), nunca en el working tree del usuario.
 - Al terminar: diff, y opción de merge a una rama de trabajo o descarte.

@@ -109,13 +109,29 @@ export function buildRoutes(ctx: AppContext): Hono {
     });
   });
 
-  app.post('/builds/:runId/abort', async (c) => {
-    const run = await ctx.repo.getRun(c.req.param('runId'));
-    if (!run?.sessionId) return c.json({ error: 'not_found', message: 'Run sin sesión activa' }, 404);
-    await ctx.executor.abort(run.sessionId);
+  async function cancelRun(runIdParam: string): Promise<{ ok: boolean }> {
+    const run = await ctx.repo.getRun(runIdParam);
+    if (!run) return { ok: false };
+    await ctx.executor.abort(run.sessionId ?? run.runId);
     run.phase = 'failed';
+    run.finishedAt = new Date().toISOString();
     await ctx.repo.saveRun(run);
+    const project = await ctx.repo.getProject(run.projectId);
+    if (project) await ctx.isolator.cleanup(project.rootPath, run.isolation, false).catch(() => undefined);
+    void ctx.events.append({ runId: run.runId, type: 'done', at: new Date().toISOString(), text: 'cancelado' });
+    return { ok: true };
+  }
+
+  app.post('/builds/:runId/abort', async (c) => {
+    const result = await cancelRun(c.req.param('runId'));
+    if (!result.ok) return c.json({ error: 'not_found', message: 'Run no encontrado' }, 404);
     return c.json({ aborted: true });
+  });
+
+  app.post('/builds/:runId/cancel', async (c) => {
+    const result = await cancelRun(c.req.param('runId'));
+    if (!result.ok) return c.json({ error: 'not_found', message: 'Run no encontrado' }, 404);
+    return c.json({ cancelled: true });
   });
 
   /** Compuerta interna (ADR-0018). Opcionalmente dispara el bucle de auto-corrección. */

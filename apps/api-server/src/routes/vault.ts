@@ -175,7 +175,7 @@ async function buildGraph(ctx: AppContext, projectId?: string, includeCode = fal
   // Índice de código real (opcional): funciones/clases/interfaces por archivo.
   if (includeCode) {
     for (const project of projects) {
-      const index = indexCode(project.rootPath, project.id);
+      const index = await indexCode(project.rootPath, project.id);
       for (const node of index.nodes) add(node);
       for (const edge of index.edges) {
         if (!edges.some((e) => e.id === edge.id)) edges.push(edge);
@@ -201,7 +201,7 @@ export function vaultRoutes(ctx: AppContext): Hono {
     const edges: VaultEdge[] = [];
     const stats = { files: 0, symbols: 0, calls: 0, imports: 0 };
     for (const project of projects) {
-      const idx = indexCode(project.rootPath, project.id);
+      const idx = await indexCode(project.rootPath, project.id);
       nodes.push(...idx.nodes);
       edges.push(...idx.edges);
       stats.files += idx.fileCount;

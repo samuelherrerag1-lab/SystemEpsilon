@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { VaultEdge, VaultNode } from '@epsilon/contracts';
 
@@ -50,11 +50,11 @@ export interface CodeIndex {
   importEdges: number;
 }
 
-function walk(dir: string, rel: string, out: string[]): void {
+async function walk(dir: string, rel: string, out: string[]): Promise<void> {
   if (out.length >= MAX_FILES) return;
   let entries;
   try {
-    entries = readdirSync(dir, { withFileTypes: true });
+    entries = await readdir(dir, { withFileTypes: true });
   } catch {
     return;
   }
@@ -63,7 +63,7 @@ function walk(dir: string, rel: string, out: string[]): void {
     if (IGNORED.has(entry.name)) continue;
     const abs = path.join(dir, entry.name);
     const childRel = rel ? `${rel}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) walk(abs, childRel, out);
+    if (entry.isDirectory()) await walk(abs, childRel, out);
     else if (entry.isFile() && EXTENSIONS.has(path.extname(entry.name))) out.push(childRel);
   }
 }
@@ -113,16 +113,16 @@ function resolveImport(fromRel: string, spec: string, files: Map<string, string>
   return null;
 }
 
-export function indexCode(projectPath: string, projectId: string, includeSymbols = true): CodeIndex {
+export async function indexCode(projectPath: string, projectId: string, includeSymbols = true): Promise<CodeIndex> {
   const files: string[] = [];
-  walk(projectPath, '', files);
+  await walk(projectPath, '', files);
 
   const entries: FileEntry[] = [];
   const fileSet = new Map<string, string>();
   for (const rel of files) {
     let content = '';
     try {
-      content = readFileSync(path.join(projectPath, rel), 'utf8');
+      content = await readFile(path.join(projectPath, rel), 'utf8');
     } catch {
       continue;
     }

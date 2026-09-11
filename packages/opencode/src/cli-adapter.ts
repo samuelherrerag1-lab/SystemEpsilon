@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { StreamEvent } from '@epsilon/contracts';
@@ -36,6 +36,28 @@ function resolveOpencodeExe(explicit?: string): { bin: string; shell: boolean } 
   return { bin: explicit ?? 'opencode', shell: true };
 }
 
+/** Mata un árbol de procesos (Windows: taskkill /T /F; POSIX: SIGKILL). */
+function killTree(pid?: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (!pid) {
+      resolve();
+      return;
+    }
+    if (process.platform === 'win32') {
+      const killer = spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true });
+      killer.on('exit', () => resolve());
+      killer.on('error', () => resolve());
+    } else {
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch {
+        // ya terminó
+      }
+      resolve();
+    }
+  });
+}
+
 function extractText(line: string): string {
   if (line.length === 0) return '';
   try {
@@ -54,6 +76,8 @@ export interface CliOptions {
   configDir?: string;
   /** Config adicional (OpenCode `OPENCODE_CONFIG`) para MCP/plugins. Opcional. */
   runtimeConfig?: string;
+  /** Timeout por corrida (ms). Default 15 min. */
+  timeoutMs?: number;
 }
 
 interface RunResult {
@@ -70,9 +94,13 @@ export class OpencodeCliAdapter
   implements ModelCatalogPort, PlanningAgentPort, ExecutionAgentPort, ArchitectLlmPort
 {
   private readonly exe: { bin: string; shell: boolean };
+  private readonly timeoutMs: number;
+  /** Procesos vivos por clave (runId / sesión), para cancelación efectiva. */
+  private readonly active = new Map<string, ChildProcess>();
 
   constructor(private readonly options: CliOptions = {}) {
     this.exe = resolveOpencodeExe(options.bin);
+    this.timeoutMs = options.timeoutMs ?? 15 * 60_000;
   }
 
   private get bin(): string {
@@ -91,7 +119,7 @@ export class OpencodeCliAdapter
     return process.env.OPENCODE_AUTO === 'true' ? ['--auto'] : [];
   }
 
-  private run(args: string[], cwd: string, onLine?: (line: string) => void, useMcp = false): Promise<RunResult> {
+  private run(args: string[], cwd: string, onLine?: (line: string) => void, useMcp = false, key?: string): Promise<RunResult> {
     return new Promise((resolve, reject) => {
       const child = spawn(this.bin, args, {
         cwd,
@@ -100,6 +128,12 @@ export class OpencodeCliAdapter
         env: this.spawnEnv(useMcp),
         stdio: ['ignore', 'pipe', 'pipe'],
       });
+      if (key) this.active.set(key, child);
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        void killTree(child.pid);
+      }, this.timeoutMs);
       const stdout: string[] = [];
       const stderr: string[] = [];
       let buffer = '';
@@ -117,13 +151,20 @@ export class OpencodeCliAdapter
         }
       });
       child.stderr?.on('data', (chunk: Buffer) => stderr.push(chunk.toString('utf8').trim()));
-      child.on('error', reject);
+      child.on('error', (err) => {
+        clearTimeout(timer);
+        if (key) this.active.delete(key);
+        reject(err);
+      });
       child.on('close', (code) => {
+        clearTimeout(timer);
+        if (key) this.active.delete(key);
         if (buffer.trim().length > 0) {
           stdout.push(buffer.trim());
           onLine?.(buffer.trim());
         }
-        resolve({ code: code ?? 0, stdout, stderr });
+        if (timedOut) reject(new Error(`OpenCode excedió el timeout (${this.timeoutMs}ms)`));
+        else resolve({ code: code ?? 0, stdout, stderr });
       });
     });
   }
@@ -188,14 +229,17 @@ export class OpencodeCliAdapter
         sink(normalized);
         seq += 1;
       }
-    }, true);
+    }, true, input.runId);
     sink({ runId: input.runId, seq, type: 'done', at: new Date().toISOString() } as StreamEvent);
     return { modifiedFiles: [...modified], exitCode: code };
   }
 
-  async abort(): Promise<void> {
-    // El CLI por corrida no expone abort remoto; se gestiona matando el PID rastreado.
-    return Promise.resolve();
+  async abort(id: string): Promise<void> {
+    const child = this.active.get(id);
+    if (child) {
+      await killTree(child.pid);
+      this.active.delete(id);
+    }
   }
 
   /** Turno del Arquitecto por CLI con streaming real (JSON por línea). */
@@ -213,6 +257,13 @@ export class OpencodeCliAdapter
       env: this.spawnEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+    const chatKey = input.opencodeSessionId ?? `chat:${Date.now()}`;
+    this.active.set(chatKey, child);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      void killTree(child.pid);
+    }, this.timeoutMs);
 
     const queue: ArchitectChunk[] = [];
     let wake: (() => void) | null = null;
@@ -266,6 +317,8 @@ export class OpencodeCliAdapter
       wake = null;
     });
     child.on('close', (c) => {
+      clearTimeout(timer);
+      this.active.delete(chatKey);
       if (buffer.trim().length > 0) handleLine(buffer.trim());
       code = c ?? 0;
       done = true;
@@ -282,6 +335,7 @@ export class OpencodeCliAdapter
       }
       yield queue.shift()!;
     }
+    if (timedOut) throw new Error(`OpenCode arquitecto excedió el timeout (${this.timeoutMs}ms)`);
     if (code !== 0) throw new Error(`OpenCode arquitecto terminó con código ${code}`);
   }
 }
