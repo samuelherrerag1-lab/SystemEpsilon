@@ -4,6 +4,7 @@ import type {
   ChatSession,
   ExecutionPlan,
   Project,
+  QaReport,
   QualityGateResult,
   RoleBinding,
   StreamEvent,
@@ -37,6 +38,11 @@ export interface EpsilonRepository {
 
   saveGate(gate: QualityGateResult): Promise<QualityGateResult>;
   getGate(buildRunId: string): Promise<QualityGateResult | null>;
+
+  saveQaReport(report: QaReport): Promise<QaReport>;
+  getQaReport(id: string): Promise<QaReport | null>;
+  listQaReports(projectId?: string): Promise<QaReport[]>;
+  updateQaReport(report: QaReport): Promise<QaReport>;
 
   listRoles(): Promise<RoleBinding[]>;
   getRole(role: string): Promise<RoleBinding | null>;

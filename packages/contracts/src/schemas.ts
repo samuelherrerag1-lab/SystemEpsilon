@@ -214,7 +214,8 @@ export type AgentRunPhase = z.infer<typeof AgentRunPhaseSchema>;
 export const IsolationInfoSchema = z.object({
   strategy: z.enum(['git-worktree', 'snapshot', 'git-worktree+snapshot']),
   ref: z.string().optional(),
-  snapshotId: z.string().optional(),
+  worktreePath: z.string().optional(),
+  snapshotPath: z.string().optional(),
   baseCommit: z.string().optional(),
 });
 export type IsolationInfo = z.infer<typeof IsolationInfoSchema>;
@@ -306,3 +307,58 @@ export const SetRoleRequestSchema = z.object({
   agent: z.string().optional(),
 });
 export type SetRoleRequest = z.infer<typeof SetRoleRequestSchema>;
+
+// ── QA entrante (revisión en Epsilon) ────────────────────────────────
+// Hades deja de orquestar: produce QA y lo envía a Epsilon para revisión.
+// Epsilon es quien aprueba y ejecuta la construcción (ADR-0018).
+
+export const QaSourceSchema = z.enum(['hades', 'internal']);
+export type QaSource = z.infer<typeof QaSourceSchema>;
+
+export const QaReportStatusSchema = z.enum(['pending_review', 'approved', 'rejected', 'executed']);
+export type QaReportStatus = z.infer<typeof QaReportStatusSchema>;
+
+export const QaFindingSchema = z.object({
+  id: z.string(),
+  severity: z.string(),
+  title: z.string(),
+  surface: z.string().default(''),
+  detail: z.string().optional(),
+});
+export type QaFinding = z.infer<typeof QaFindingSchema>;
+
+export const QaDimensionsSchema = z.object({
+  architecture: z.number(),
+  visual: z.number(),
+  feedback: z.number(),
+  accessibility: z.number(),
+});
+
+export const QaReportSchema = z.object({
+  id: z.string().uuid(),
+  projectId: z.string().uuid().optional(),
+  source: QaSourceSchema,
+  sourceRunId: z.string().optional(),
+  healthScore: z.number().min(0).max(100),
+  threshold: z.number().min(0).max(100).default(85),
+  dimensions: QaDimensionsSchema,
+  findings: z.array(QaFindingSchema),
+  summary: z.string().default(''),
+  status: QaReportStatusSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type QaReport = z.infer<typeof QaReportSchema>;
+
+export const QaIntakeRequestSchema = z.object({
+  projectId: z.string().uuid().optional(),
+  projectRootPath: z.string().optional(),
+  source: QaSourceSchema.default('hades'),
+  sourceRunId: z.string().optional(),
+  healthScore: z.number().min(0).max(100),
+  threshold: z.number().min(0).max(100).optional(),
+  dimensions: QaDimensionsSchema.optional(),
+  findings: z.array(QaFindingSchema).default([]),
+  summary: z.string().default(''),
+});
+export type QaIntakeRequest = z.infer<typeof QaIntakeRequestSchema>;

@@ -1,121 +1,97 @@
-# 05 — Integración con Hades (compuerta de calidad)
+# 05 — Hades: QA entrante y desacoplado (diferido)
 
-> **Recomendación: Hades como SERVICIO EXTERNO tras una capa anticorrupción (ACL).** No absorber su código. Ver [ADR-0002](adr/ADR-0002-hades-servicio-externo.md).
+> **Cambio de arquitectura (ADR-0018):** Epsilon es dueño de la construcción y **funciona solo**. Hades se **desacopla y se difiere**. Cuando se conecte, la relación se **invierte**: Hades produce su QA y lo **envía a Epsilon**; el humano revisa, aprueba y ordena ejecutar desde Epsilon.
 >
-> **Ley 1 (keyless):** Hades corre en modo heurístico determinista o con modelo local; Epsilon no configura ni almacena claves VLM de pago. Si se desea visión, se usa un modelo local (Ollama) o se mantiene el modo sin VLM.
+> **Ley 1 (keyless):** nada de esto introduce claves en Epsilon. Hades, si corre, usa su modo keyless/heurístico o modelo local.
 
-## 1. La pregunta: ¿servicio externo o absorber?
+## 1. Principio
 
-| Criterio | Servicio externo ✅ | Absorber ❌ |
+| Plano | Responsable |
+|---|---|
+| **Construir** (plan, build, verificar, corregir) | **Epsilon** (con OpenCode) |
+| **Auditar** (UX/runtime, hallazgos, score) | **Hades** (opcional, externo) |
+| **Decidir** (revisar/aprobar/ordenar) | **Humano**, en Epsilon |
+
+Hades **no** invoca a Epsilon, **no** lanza builds y **no** es requisito para que Epsilon arranque o funcione.
+
+## 2. Compuerta por defecto: interna
+
+Epsilon verifica sus propios builds con `InternalVerificationGate` (`@epsilon/verification`):
+
+- Ejecuta los scripts disponibles del proyecto (`typecheck`, `test`, `build`) dentro del aislamiento.
+- Score = proporción de scripts que pasan × 100.
+- Endpoint: `POST /api/builds/:runId/verify`.
+- **No** requiere Hades ni red. Es la compuerta del modo autónomo.
+
+## 3. Integración futura con Hades (entrante)
+
+Hades envía su resultado de auditoría a Epsilon:
+
+```http
+POST /api/qa/intake
+{
+  "source": "hades",
+  "sourceRunId": "hades-abc123",
+  "projectId": "<uuid> | projectRootPath": "C:\\ruta",
+  "healthScore": 62,
+  "threshold": 85,
+  "dimensions": { "architecture": 70, "visual": 55, "feedback": 60, "accessibility": 63 },
+  "findings": [ { "id": "F-1", "severity": "blocker", "title": "...", "surface": "checkout" } ],
+  "summary": "El enjambre detectó fallos de persistencia"
+}
+```
+
+- Epsilon lo persiste como `QaReport` con estado `pending_review`.
+- El humano lo **revisa** en el dashboard y **aprueba/rechaza**.
+- Tras aprobar, Epsilon **ejecuta** la corrección con OpenCode (build/heal) y la **visualiza**.
+
+### Endpoints de QA
+
+| Método | Ruta | Descripción |
 |---|---|---|
-| Peso del repo | Epsilon liviano | Epsilon carga Playwright, Midscene, Postgres embebido, enjambre, UI → **pesado** |
-| Acoplamiento | Bajo (contrato HTTP) | Alto (tipos y ciclo de vida compartidos) |
-| Evolución | Independiente por vertiente | Cambios de Hades rompen Epsilon |
-| Mantenibilidad | Responsabilidad clara | Dos productos en un repo |
-| Velocidad inicial | Hay que arrancar 2 procesos | Todo en uno |
-| Riesgo de "monolito" | Nulo | Alto |
+| POST | `/api/qa/intake` | Hades (u otra fuente) envía QA |
+| GET | `/api/qa/reports` | Lista de reportes (`?projectId=`) |
+| GET | `/api/qa/reports/:id` | Detalle |
+| POST | `/api/qa/reports/:id/approve` | Aprobar (habilita ejecución) |
+| POST | `/api/qa/reports/:id/reject` | Rechazar |
 
-**Tu preocupación ("que no se haga muy pesado a futuro") es correcta y es la razón principal.** Absorber metería toda la maquinaria de QA (navegadores, dependencias VLM, motor Postgres embebido) dentro de Epsilon y fusionaría dos ciclos de vida. Eso es exactamente el antipatrón "monolito distribuido disfrazado".
+### `QaReport`
 
-## 2. Decisión
-
-```
-┌───────────────────────┐        HTTP + SSE (contrato versionado)      ┌───────────────────────┐
-│     SystemEpsilon     │ ───────────────────────────────────────────▶ │  SystemHades :8787     │
-│  hades-bridge (ACL)   │ ◀─────────────────────────────────────────── │  swarm-qa-studio       │
-└───────────────────────┘        runId correlacionado, gate          └───────────────────────┘
-```
-
-- Epsilon **nunca** importa código de Hades: solo habla por HTTP.
-- `packages/hades-sdk` concentra la traducción Hades↔contratos de Epsilon (anti-corruption layer). Si Hades cambia, solo se toca el SDK.
-- **Modo sidecar opcional:** `HADES_MANAGED=true` permite que `epsilon-api` arranque/detenga Hades como proceso hijo (patrón `project-manager` de Hades). Default `false` (se asume ya corriendo).
-
-## 3. Contrato de integración (versión 1)
-
-| Capacidad Epsilon | Endpoint Hades | Notas |
-|---|---|---|
-| Salud | `GET /api/health` | chequeo previo obligatorio |
-| Validar proyecto | `POST /api/projects/validate` | reuso del `project-manager` |
-| Lanzar auditoría | `POST /api/runs` | body: `{ missionId, targetUrl, projectPath, personas, chaos }` → `{ jobId, streamUrl }` |
-| Stream de progreso | `GET /api/runs/:id/stream` | SSE: `pending`/`snapshot`/`job`/`done` |
-| Resultado | `GET /api/runs/:id` | `healthScore`, `completionRate`, `findings`, `strictVerdict`, `steps` |
-| Handoff | `GET /api/runs/:id/handoff` | `AGENT_FIX_PROMPT.md` + evidencia |
-| Auto-corrección Hades | `POST /api/runs/:id/heal` | opción `autoReaudit` |
-| Doc-sync | `POST /api/runs/:id/sync-docs` | actualiza `AUDIT_HEALTH.md` / `SYSTEM_TOPOLOGY.md` |
-
-**Correlación:** `QualityGateResult.conductorRunId` ↔ `AgentRun.runId` de Epsilon; `QualityGateResult.hadesRunId` ↔ run de Hades. Persistidos juntos.
-
-## 4. Flujo de certificación
-
-```mermaid
-sequenceDiagram
-  participant API as epsilon-api
-  participant SDK as hades-sdk (ACL)
-  participant H as Hades :8787
-  API->>SDK: certify(projectPath, missionId)
-  SDK->>H: GET /api/health
-  SDK->>H: POST /api/runs
-  H-->>SDK: { jobId, streamUrl }
-  SDK->>H: GET /api/runs/:id/stream (SSE)
-  H-->>SDK: snapshot/job events → bus Epsilon
-  H-->>SDK: done
-  SDK->>H: GET /api/runs/:id
-  H-->>SDK: RunResult(healthScore, findings, …)
-  SDK-->>API: QualityGateResult(passed = score >= threshold)
-  alt no aprobado
-    API->>H: GET /api/runs/:id/handoff
-    API->>API: build de auto-corrección (heal)
-  end
+```ts
+{
+  id, projectId?, source: 'hades' | 'internal', sourceRunId?,
+  healthScore, threshold, dimensions, findings[],
+  summary, status: 'pending_review' | 'approved' | 'rejected' | 'executed',
+  createdAt, updatedAt
+}
 ```
 
-## 5. Politica de degradación (honestidad técnica)
+## 4. Qué se conserva de `@epsilon/hades`
+
+- El paquete se mantiene como **adaptador de intake** (mapear el formato de Hades a `QaReport`) y como **cliente de lectura** por si se quiere consultar su API.
+- Ya **no** es la compuerta por defecto ni se invoca automáticamente.
+- El circuit breaker sigue siendo útil para proteger las llamadas *si* se decide leer de Hades.
+
+## 5. Modo sidecar
+
+- Ya **no** es necesario para operar. Si más adelante se quiere, `HADES_MANAGED=true` permitiría que Epsilon arranque Hades como proceso hijo (patrón `project-manager`), gestionando únicamente sus propios PIDs.
+- Por defecto: **desactivado**.
+
+## 6. Política de degradación (honestidad)
 
 | Situación | Comportamiento |
 |---|---|
-| Hades no responde | Build se marca **"ejecutado, no certificado"**; nunca se reporta éxito validado |
-| Hades responde pero run falla | `QualityGateResult` con `passed=false` y causa; ofrece reintentar |
-| Score < umbral | Se entra al bucle de auto-corrección (máx. N) |
-| Tras N intentos sigue < umbral | Se detiene y se entrega el paquete de evidencia al humano |
+| Hades nunca se conectó | Epsilon opera normal; verificación interna decide |
+| QA entrante con score < umbral | `QaReport` `pending_review`; el humano decide |
+| Sin revisión | Epsilon no ejecuta correcciones basadas en QA externo |
+| Verificación interna falla | `QualityGateResult` con `passed=false`; se muestra al humano |
 
-### 5.1 Circuit breaker (ACL)
+> Nunca se declara éxito sin verificación (Ley 6 / Ley 8).
 
-El cliente `@epsilon/hades` implementa un **cortacircuitos**: tras K fallos/errores consecutivos de connect o 5xx, deja de intentar durante un periodo de enfriamiento y reporta "compuerta no disponible". Esto evita que un Hades caído bloquee o retrase el build (resiliencia operativa, `docs/21` §5).
+## 7. Evolución
 
-| Estado | Comportamiento |
-|---|---|
-| Cerrado | Se invoca Hades normalmente |
-| Abierto | Se salta la llamada; run "no certificado"; se reintenta tras el enfriamiento |
-| Semi-abierto | Una llamada de prueba; si funciona, se cierra |
-
-## 6. Umbral y bucle
-
-- `QUALITY_THRESHOLD=85` (configurable).
-- `QUALITY_MAX_ATTEMPTS=3` (configurable).
-- **Corte por estancamiento:** si el score no mejora entre intentos, se detiene aunque queden intentos.
-- Cada intento se persiste para comparativa (nuevos/resueltos/persistentes, patrón QA-solver).
-
-## 7. Componentes de UI compartidos
-
-`SwarmTree`, `DimensionalPanel`, `StrictVerdictPanel`, `IssueCard`, `StatusBadge` viven hoy en `SystemHades/apps/dashboard/src/components`. Opciones:
-
-| Opción | Veredicto |
-|---|---|
-| Copiar a `@epsilon/ui` con atribución | Rápido, sin acoplamiento de build |
-| Publicar `@hades/ui` y consumir | Requiere refactor en Hades |
-| Consumir Hades como iframe | Rechazado (rompe el diseño integrado) |
-
-**Recomendado:** copiar a `packages/ui` en F5, adaptando a los tokens de Epsilon.
-
-## 8. Seguridad
-
-- Bind a loopback (`127.0.0.1`) ambos servicios.
-- Si Hades y Epsilon corren en máquinas distintas: HMAC compartido (patrón SystemZeus: `HMAC_SHA256`, `timingSafeEqual`, ventana ±5 min).
-- Hades recibe `projectPath` → validar contra allowlist de rutas raíz permitidas.
-
-## 9. Evolución
-
-- Si más adelante se necesita acoplamiento fino, se puede **extraer** el enjambre como librería, pero solo cuando exista una razón medida (no por anticipado).
-- La ACL garantiza que ese cambio no toca el dominio de Epsilon.
+- El bucle de auto-corrección (F6) es **interno de Epsilon**: verificar → si falla, generar corrección con OpenCode → re-verificar.
+- Hades, cuando exista, aporta los **hallazgos iniciales** que disparan ese bucle tras la aprobación humana.
 
 ---
 [← OpenCode Driver](04-OPENCODE-DRIVER.md) · [Índice](../README.md) · [Siguiente: Backend →](06-BACKEND.md)

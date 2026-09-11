@@ -188,3 +188,22 @@ export const decisions = pgTable('decisions', {
   rationale: text('rationale').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const qaReports = pgTable(
+  'qa_reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    sourceRunId: text('source_run_id'),
+    healthScore: integer('health_score').notNull(),
+    threshold: integer('threshold').notNull().default(85),
+    dimensions: jsonb('dimensions').$type<unknown>().notNull(),
+    findings: jsonb('findings').$type<unknown[]>().notNull().default([]),
+    summary: text('summary').notNull().default(''),
+    status: text('status').notNull().default('pending_review'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('idx_qa_reports_project').on(t.projectId, t.createdAt)],
+);

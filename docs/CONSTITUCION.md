@@ -53,7 +53,7 @@ El sistema se compone de **módulos profundos** (interfaz pequeña, implementaci
 
 ## LEY 6 — Certificación independiente
 
-Ninguna tarea se da por concluida sin pasar una **compuerta de calidad** independiente. Hoy: Hades. El veredicto se persiste con evidencia.
+Ninguna tarea se da por concluida sin pasar una **compuerta de calidad**. Por defecto es la **verificación interna** de Epsilon (typecheck/test/build); Hades es una fuente de QA **externa y opcional** (entrante, ADR-0018). El veredicto se persiste con evidencia.
 
 ---
 

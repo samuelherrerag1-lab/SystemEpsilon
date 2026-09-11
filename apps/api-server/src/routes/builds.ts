@@ -167,5 +167,32 @@ export function buildRoutes(ctx: AppContext): Hono {
     return c.json(gate);
   });
 
+  /**
+   * Compuerta interna de Epsilon (ADR-0018): ejecuta typecheck/test/build en el
+   * aislamiento. Epsilon es autónomo; no depende de Hades.
+   */
+  app.post('/builds/:runId/verify', async (c) => {
+    const run = await ctx.repo.getRun(c.req.param('runId'));
+    if (!run) return c.json({ error: 'not_found', message: 'Run no encontrado' }, 404);
+    const project = await ctx.repo.getProject(run.projectId);
+    if (!project) return c.json({ error: 'not_found', message: 'Proyecto no encontrado' }, 404);
+
+    try {
+      const gate = await ctx.gate.verify({
+        runId: run.runId,
+        projectPath: project.rootPath,
+        workdir: run.isolation.worktreePath,
+        threshold: ctx.config.quality.threshold,
+      });
+      await ctx.repo.saveGate(gate);
+      return c.json(gate, 202);
+    } catch (err) {
+      return c.json(
+        { error: 'VERIFICATION_FAILED', message: err instanceof Error ? err.message : 'Fallo de verificación' },
+        500,
+      );
+    }
+  });
+
   return app;
 }

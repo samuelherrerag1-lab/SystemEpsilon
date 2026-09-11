@@ -13,10 +13,11 @@
 | **F2** | Capa Arquitecto | State machine, `architect-chat`, `spec-compiler`, persistencia, Panel 1 | F1 | Entrevista de 3 turnos produce `TechnicalSpec` válida persistida |
 | **F3** | Capa Plan | `generatePlan` (`--agent plan`), `plan-parser`, Panel 2 editable | F2 | Plan estructurado editable; **hash del árbol sin cambios tras plan** |
 | **F4** | Capa Build | `executeBuild` (`--agent build`), aislamiento worktree+snapshot, SSE, Panel 3 | F3 | Build en vivo sin cortes en Windows; diff visible; rollback probado |
-| **F5** | Compuerta Hades | `hades-sdk` (ACL), certify, Health Score, SwarmTree/DimensionalPanel | F4 | Un build real obtiene `QualityGateResult` con score y hallazgos |
-| **F6** | Bucle de calidad | Auto-corrección (handoff → heal → re-auditar), máx. intentos, comparativa | F5 | Score sube o se detiene limpio con evidencia |
+| **F5** | Compuerta interna | `@epsilon/verification` (typecheck/test/build en aislamiento), `POST /api/builds/:runId/verify`, panel de verificación | F4 | Un build real obtiene `QualityGateResult` interno (sin Hades) |
+| **F6** | Bucle de calidad interno | Auto-corrección **de Epsilon** (verify falla → build/heal con OpenCode → re-verify), máx. intentos | F5 | Score sube o se detiene limpio con evidencia |
 | **F7** | Endurecimiento | Seguridad, offline, límites, auditoría, tests completos | F6 | Suite + typecheck verdes; smoke E2E; checklist de seguridad |
 | **F8** | Equipo multi-modelo | Nivel 1: enlaces por rol, workers paralelos, fan-out/fan-in | F7 | 2+ proveedores; partición por `filesToTouch`; merge determinista |
+| **F9** | QA entrante de Hades (opcional, diferido) | `POST /api/qa/intake`, `QaReport`, panel de revisión, aprobación y ejecución | F8 | Hades envía QA; el humano revisa/aprueba y Epsilon ejecuta |
 
 ## MVP (recomendado)
 
@@ -40,7 +41,7 @@ graph LR
     DAG[DAG + matriz de conflicto]
   end
   subgraph F5_F8 [F5-F8: Calidad y Enjambre]
-    D7[Hades ACL Circuit Breaker]
+    D7[Compuerta interna de Epsilon]
     D9[Wavefront Scheduler]
   end
   F0_F1 --> F2_F4 --> F5_F8
@@ -51,8 +52,9 @@ graph LR
 | F0/F1 | Hono (ADR-0012), Drizzle (ADR-0013), pnpm+Turborepo (ADR-0014), event log + `Last-Event-ID` (ADR-0015), `tree-kill` |
 | F2/F3 | Puertos segregados (ADR-0016), `jsonrepair` + cadena de fallback, DAG de plan (ADR-0017) |
 | F4 | Advisory lock por proyecto en worktrees, reintentos con backoff |
-| F5 | Circuit breaker del ACL de Hades |
+| F5 | Compuerta interna de Epsilon (verificación typecheck/test/build) |
 | F8 | Wavefront scheduler (paralelización por oleadas) |
+| F9 | QA entrante de Hades (opcional): intake + revisión + aprobación |
 
 ## Detalle por fase
 
@@ -85,14 +87,14 @@ graph LR
 - Panel 3: líneas por tipo, diff viewer, archivos modificados.
 - Prueba de rollback forzando un fallo.
 
-### F5 — Hades
-- `packages/hades-sdk`: cliente HTTP + SSE + normalización a `QualityGateResult`.
-- `certify.use-case` y `gate.routes`.
-- UI: `SwarmTree`, `DimensionalPanel`, `FindingList`.
+### F5 — Compuerta interna de Epsilon
+- `@epsilon/verification`: `InternalVerificationGate` (typecheck/test/build en el aislamiento).
+- `POST /api/builds/:runId/verify` → `QualityGateResult`.
+- UI: panel de verificación (`QualityGatePanel`). **Sin Hades.**
 
-### F6 — Bucle de calidad
-- `feedBackToOpencode`: handoff de Hades → build de corrección.
-- Política de intentos y corte por estancamiento.
+### F6 — Bucle de calidad interno
+- `verify` falla → build/heal con OpenCode (prompt con los hallazgos) → re-verify.
+- Política de intentos y corte por estancamiento (`decideGate`).
 - Comparativa de scores entre intentos.
 
 ### F7 — Endurecimiento
@@ -105,14 +107,20 @@ graph LR
 - Partición anti-solapamiento por `filesToTouch`.
 - Integrador de merges.
 
+### F9 — QA entrante de Hades (opcional, diferido)
+- `POST /api/qa/intake` (Hades → Epsilon) + tabla `qa_reports`.
+- Panel `QaInbox`: revisar, aprobar/rechazar.
+- Ejecución de correcciones desde Epsilon tras aprobar; visualización.
+
 ## Hitos de valor
 
 | Hito | Al cerrar | Valor |
 |---|---|---|
 | Demo cognitiva | F3 | "Hablé y obtuve un plan sin tocar el repo" |
 | Demo ejecutora | F4 | "Aprobé y vi el código cambiar en vivo" |
-| Demo certificada | F5 | "Hades dijo que quedó bien" |
-| Producto | F6 | "Se corrige solo hasta certificar" |
+| Demo verificada | F5 | "Epsilon verifica su propio build" |
+| Producto | F6 | "Se corrige solo hasta verificar" |
+| Hades | F9 | "Hades me manda su QA y yo apruebo/ejecuto desde Epsilon" |
 | Escala | F8 | "Un equipo de modelos trabajando" |
 
 ---

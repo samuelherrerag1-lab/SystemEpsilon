@@ -23,13 +23,13 @@ export function QualityGatePanel({ gate, threshold, busy, canCertify, onCertify 
       <div className="px-4 py-3 space-y-3">
         {!gate && (
           <>
-            <p className="text-xs text-slate-400">Certifica el build con Hades antes de darlo por concluido.</p>
+            <p className="text-xs text-slate-400">Verifica el build con la compuerta interna de Epsilon (typecheck/test/build).</p>
             <button
               onClick={onCertify}
               disabled={busy || !canCertify}
               className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium bg-violet-500/15 border border-violet-400/30 text-violet-200 hover:bg-violet-500/25 disabled:opacity-50"
             >
-              <ShieldCheck className="w-3.5 h-3.5" /> Ejecutar Auditoría Hades
+              <ShieldCheck className="w-3.5 h-3.5" /> Verificar Build (Epsilon)
             </button>
           </>
         )}

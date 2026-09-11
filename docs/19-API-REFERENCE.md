@@ -69,9 +69,21 @@ Eventos SSE: `snapshot`, `stream` (`StreamEvent`), `permission`, `done`, `error`
 
 | Método | Ruta | Body | Descripción |
 |---|---|---|---|
-| POST | `/api/builds/:runId/certify` | `{ missionId?, threshold? }` | Dispara Hades |
+| POST | `/api/builds/:runId/verify` | `{ threshold? }` | **Compuerta interna** (typecheck/test/build) |
+| POST | `/api/builds/:runId/certify` | `{ missionId?, threshold? }` | Hades (opcional/diferido) |
 | GET | `/api/builds/:runId/gate/stream` | — | **SSE** de certificación |
 | GET | `/api/builds/:runId/gate` | — | Último `QualityGateResult` |
+| POST | `/api/builds/:runId/heal` | `{ autoReaudit? }` | Auto-corrección (interna) |
+
+## 6B. QA entrante (Hades → Epsilon)
+
+| Método | Ruta | Body | Descripción |
+|---|---|---|---|
+| POST | `/api/qa/intake` | `QaIntakeRequest` | Hades envía su QA |
+| GET | `/api/qa/reports` | `?projectId=` | Lista de reportes |
+| GET | `/api/qa/reports/:id` | — | Detalle |
+| POST | `/api/qa/reports/:id/approve` | — | Aprobar |
+| POST | `/api/qa/reports/:id/reject` | — | Rechazar |
 | POST | `/api/builds/:runId/heal` | `{ autoReaudit? }` | Auto-corrección |
 | GET | `/api/builds/:runId/handoff` | — | Handoff de Hades |
 

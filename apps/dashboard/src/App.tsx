@@ -106,7 +106,7 @@ export default function App() {
   const certify = () =>
     guard(async () => {
       if (!runId) return;
-      setGate(await api.certify(runId));
+      setGate(await api.verify(runId));
     });
 
   return (

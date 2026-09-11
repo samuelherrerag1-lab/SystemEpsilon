@@ -50,6 +50,9 @@ importers:
       '@epsilon/persistence':
         specifier: workspace:*
         version: link:../../packages/persistence
+      '@epsilon/verification':
+        specifier: workspace:*
+        version: link:../../packages/verification
       '@hono/node-server':
         specifier: ^1.19.1
         version: 1.19.17(hono@4.13.7)
@@ -154,6 +157,12 @@ importers:
       '@types/pg':
         specifier: ^8.15.5
         version: 8.23.1
+
+  packages/verification:
+    dependencies:
+      '@epsilon/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
 packages:
 

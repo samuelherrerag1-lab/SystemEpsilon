@@ -11,7 +11,8 @@ Cada paquete expone una **interfaz pequeña** y esconde una implementación rica
 | `@epsilon/contracts` | Esquemas Zod + tipos | — (puro) |
 | `@epsilon/domain` | Máquina de estados, políticas (gate, routing, partición) y **grafo del plan (DAG)** | Cálculos puros |
 | `@epsilon/opencode` | Puertos segregados `ModelCatalogPort`/`PlanningAgentPort`/`ExecutionAgentPort` | Adaptador servidor + CLI, parser (+`jsonrepair`), normalizador, structured output |
-| `@epsilon/hades` | `QualityGatePort` (`certify`) | Cliente HTTP+SSE, normalización, handoff |
+| `@epsilon/verification` | `QualityGatePort` (`verify`) | `InternalVerificationGate` (typecheck/test/build) |
+| `@epsilon/hades` | Adaptador de **intake de QA** (opcional) | Mapeo del formato de Hades a `QaReport` |
 | `@epsilon/isolation` | `IsolationPort` (`prepare`, `finish`, `rollback`) | git worktree, snapshot FS, backups, ignore-list |
 | `@epsilon/persistence` | Repositorios (`sessions`, `plans`, `runs`, `gates`, `settings`) | Postgres, migraciones, embedded fallback |
 | `@epsilon/api` | Rutas HTTP + SSE | Composición de todo (única capa que conoce a todos) |
@@ -41,7 +42,7 @@ graph TD
 
 > "Un adaptador es un seam hipotético; dos adaptadores, un seam real" (codebase-design).
 
-Aquí hay **dos** implementaciones reales de los puertos de agente (`server` y `cli`) y potencialmente **dos** de `QualityGatePort` (Hades hoy, QA-solver después). Por eso los seams están justificados, no son abstracciones especulativas.
+Aquí hay **dos** implementaciones reales de los puertos de agente (`server` y `cli`) y potencialmente **dos** de `QualityGatePort` (interna hoy, Hades/QA-solver después). Por eso los seams están justificados, no son abstracciones especulativas.
 
 ```ts
 // Puertos segregados (ISP) — cada consumidor depende solo de lo que usa

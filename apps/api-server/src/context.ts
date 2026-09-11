@@ -9,6 +9,7 @@ import {
   type PlanningAgentPort,
 } from '@epsilon/opencode';
 import { createRepository, type EpsilonRepository, type EventLogPort } from '@epsilon/persistence';
+import { InternalVerificationGate, type QualityGatePort } from '@epsilon/verification';
 import { loadConfig, type EpsilonConfig } from './config.js';
 
 export interface AppContext {
@@ -17,6 +18,7 @@ export interface AppContext {
   planner: PlanningAgentPort;
   executor: ExecutionAgentPort;
   architect: ArchitectLlmPort;
+  gate: QualityGatePort;
   isolator: GitWorktreeSnapshotIsolator;
   hades: HadesClient;
   repo: EpsilonRepository;
@@ -55,6 +57,7 @@ export async function createContext(): Promise<AppContext> {
     planner: adapter,
     executor: adapter,
     architect: adapter,
+    gate: new InternalVerificationGate(),
     isolator: new GitWorktreeSnapshotIsolator(config.isolation.epsilonDir),
     hades: new HadesClient(config.hades.url),
     repo: persistence.repo,

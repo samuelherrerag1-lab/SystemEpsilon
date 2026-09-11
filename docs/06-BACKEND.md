@@ -48,24 +48,26 @@ apps/api-server/
 
 | Método | Ruta | Descripción | Stream |
 |---|---|---|---|
-| GET | `/api/meta` | Versión de contratos, opencode, providers, hades status | — |
-| GET | `/api/health` | Salud del servicio + dependencias | — |
-| GET | `/api/conductor/projects` | Lista de proyectos registrados | — |
-| POST | `/api/conductor/projects` | Registrar proyecto (`rootPath`) | — |
-| POST | `/api/conductor/projects/pick-folder` | Selector nativo (patrón Hades) | — |
-| POST | `/api/conductor/sessions` | Crear sesión ligada a proyecto | — |
-| GET | `/api/conductor/sessions/:id` | Historial + fase | — |
-| POST | `/api/conductor/chat` | Turno de entrevista | SSE |
-| POST | `/api/conductor/specs` | Persistir spec aprobada | — |
-| POST | `/api/conductor/plans` | Generar plan (agente `plan`) | SSE opcional |
-| GET | `/api/conductor/plans/:id` | Plan estructurado | — |
-| PUT | `/api/conductor/plans/:id` | Guardar edición humana | — |
-| POST | `/api/conductor/builds` | Ejecutar build (agente `build`) | 202 + runId |
-| GET | `/api/conductor/builds/:runId/stream` | **SSE** de ejecución | SSE |
-| POST | `/api/conductor/builds/:runId/certify` | Disparar Hades | 202 |
-| GET | `/api/conductor/builds/:runId/gate/stream` | **SSE** de certificación | SSE |
-| GET | `/api/conductor/builds/:runId/quality` | Último `QualityGateResult` | — |
-| POST | `/api/conductor/builds/:runId/heal` | Auto-corrección | SSE |
+| GET | `/api/meta` | Versión de contratos, opencode, persistencia, hades (opcional) | — |
+| GET | `/api/health` | Salud del servicio | — |
+| GET | `/api/projects` · POST `/api/projects` | Listar / registrar proyecto | — |
+| POST | `/api/sessions` · GET `/api/sessions/:id` | Crear / consultar sesión | — |
+| POST | `/api/sessions/:id/chat` | Turno del Arquitecto | **SSE** (`token`/`fallback`/`done`) |
+| POST | `/api/sessions/:id/spec` | Persistir spec | — |
+| POST | `/api/plans` | Generar plan (agente `epsilon-planner`) | — |
+| GET/PUT | `/api/plans/:id` | Ver / editar plan | — |
+| POST | `/api/plans/:id/approve` | Aprobar plan | — |
+| POST | `/api/builds` | Ejecutar build (agente `epsilon-builder`) | 202 + runId |
+| GET | `/api/builds/:runId/stream` | **SSE** de ejecución (reanudable) | **SSE** |
+| POST | `/api/builds/:runId/verify` | **Compuerta interna de Epsilon** (typecheck/test/build) | — |
+| POST | `/api/builds/:runId/certify` | Hades (opcional, diferido, entrante) | — |
+| GET | `/api/builds/:runId/gate` | Último `QualityGateResult` | — |
+| POST | `/api/builds/:runId/abort` | Cancelar | — |
+| GET | `/api/models` · POST `/api/models/refresh` | Registro de modelos (keyless) | — |
+| GET/PUT | `/api/roles` · `/api/roles/:role` | Enlaces de rol (hot-swap) | — |
+| POST | `/api/qa/intake` | **QA entrante** (Hades → Epsilon) | — |
+| GET | `/api/qa/reports` · `/api/qa/reports/:id` | Revisar QA | — |
+| POST | `/api/qa/reports/:id/approve` · `/reject` | Decidir QA | — |
 
 ### 4.1 Event log append-only y reanudación estándar (ADR-0015)
 
@@ -108,6 +110,7 @@ res.flushHeaders();
 | `stream_events` | Eventos (opcional; para replay/auditoría) |
 | `quality_gates` | Resultados de Hades + correlación |
 | `decisions` | ADR-decisiones de runtime (memoria del sistema) |
+| `qa_reports` | QA entrante (Hades interno/externo) para revisión y aprobación |
 | `settings` | Configuración en runtime (umbral, proveedores on/off) |
 
 - Migraciones versionadas (SQL plano o Drizzle; decisión menor en F1).

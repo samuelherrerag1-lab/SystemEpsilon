@@ -120,11 +120,26 @@ const STATEMENTS: string[] = [
      rationale text NOT NULL,
      created_at timestamptz NOT NULL DEFAULT now()
    )`,
+  `CREATE TABLE IF NOT EXISTS qa_reports (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     project_id uuid REFERENCES projects(id) ON DELETE CASCADE,
+     source text NOT NULL,
+     source_run_id text,
+     health_score integer NOT NULL,
+     threshold integer NOT NULL DEFAULT 85,
+     dimensions jsonb NOT NULL,
+     findings jsonb NOT NULL DEFAULT '[]',
+     summary text NOT NULL DEFAULT '',
+     status text NOT NULL DEFAULT 'pending_review',
+     created_at timestamptz NOT NULL DEFAULT now(),
+     updated_at timestamptz NOT NULL DEFAULT now()
+   )`,
   `CREATE INDEX IF NOT EXISTS idx_messages_session ON chat_messages(session_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_plans_project ON plans(project_id, created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_runs_project ON agent_runs(project_id, started_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_events_run_seq ON stream_events(run_id, seq)`,
   `CREATE INDEX IF NOT EXISTS idx_gates_build ON quality_gates(build_run_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_qa_reports_project ON qa_reports(project_id, created_at DESC)`,
 ];
 
 export async function migrate(pool: pg.Pool): Promise<void> {

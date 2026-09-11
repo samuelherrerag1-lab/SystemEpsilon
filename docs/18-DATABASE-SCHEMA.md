@@ -14,6 +14,7 @@ erDiagram
   plans ||--o{ agent_runs : ejecuta
   agent_runs ||--o{ stream_events : emite
   agent_runs ||--o{ quality_gates : certifica
+  projects ||--o{ qa_reports : recibe
   projects ||--o{ decisions : registra
   projects ||--o{ settings : configura
 ```

@@ -6,6 +6,7 @@ import type {
   ChatSession,
   ExecutionPlan,
   Project,
+  QaReport,
   QualityGateResult,
   RoleBinding,
   TechnicalSpec,
@@ -240,6 +241,41 @@ export class PostgresRepository implements EpsilonRepository {
     };
   }
 
+  async saveQaReport(report: QaReport): Promise<QaReport> {
+    await this.db.insert(s.qaReports).values({
+      id: report.id,
+      projectId: report.projectId ?? null,
+      source: report.source,
+      sourceRunId: report.sourceRunId ?? null,
+      healthScore: Math.round(report.healthScore),
+      threshold: Math.round(report.threshold),
+      dimensions: report.dimensions,
+      findings: report.findings,
+      summary: report.summary,
+      status: report.status,
+      createdAt: date(report.createdAt),
+      updatedAt: date(report.updatedAt),
+    });
+    return report;
+  }
+  async getQaReport(id: string): Promise<QaReport | null> {
+    const [row] = await this.db.select().from(s.qaReports).where(eq(s.qaReports.id, id));
+    return row ? mapQaReport(row) : null;
+  }
+  async listQaReports(projectId?: string): Promise<QaReport[]> {
+    const rows = projectId
+      ? await this.db.select().from(s.qaReports).where(eq(s.qaReports.projectId, projectId)).orderBy(desc(s.qaReports.createdAt))
+      : await this.db.select().from(s.qaReports).orderBy(desc(s.qaReports.createdAt));
+    return rows.map(mapQaReport);
+  }
+  async updateQaReport(report: QaReport): Promise<QaReport> {
+    await this.db
+      .update(s.qaReports)
+      .set({ status: report.status, updatedAt: date(report.updatedAt) })
+      .where(eq(s.qaReports.id, report.id));
+    return report;
+  }
+
   async listRoles(): Promise<RoleBinding[]> {
     const rows = await this.db.select().from(s.roleBindings);
     return rows.map((row) => ({ role: row.role as RoleBinding['role'], providerId: row.providerId, modelId: row.modelId, agent: row.agent ?? undefined }));
@@ -261,4 +297,21 @@ export class PostgresRepository implements EpsilonRepository {
     const [row] = await this.db.select({ id: s.chatSessions.opencodeSessionId }).from(s.chatSessions).where(eq(s.chatSessions.id, epsilonSessionId));
     return row?.id ?? null;
   }
+}
+
+function mapQaReport(row: typeof s.qaReports.$inferSelect): QaReport {
+  return {
+    id: row.id,
+    projectId: row.projectId ?? undefined,
+    source: row.source as QaReport['source'],
+    sourceRunId: row.sourceRunId ?? undefined,
+    healthScore: row.healthScore,
+    threshold: row.threshold,
+    dimensions: row.dimensions as QaReport['dimensions'],
+    findings: row.findings as QaReport['findings'],
+    summary: row.summary,
+    status: row.status as QaReport['status'],
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt),
+  };
 }

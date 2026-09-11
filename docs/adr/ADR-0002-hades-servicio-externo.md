@@ -1,5 +1,7 @@
 # ADR-0002 — Hades como servicio externo tras capa anticorrupción
 
+> **Parcialmente reemplazado por [ADR-0018](ADR-0018-epsilon-construye-hades-entrante.md):** Hades deja de ser la compuerta activa que Epsilon invoca. Epsilon es dueño de la construcción (verificación interna por defecto); Hades pasa a ser una fuente de **QA entrante y opcional**. Se conserva el principio de no absorber su código (servicio externo + ACL).
+
 | Campo | Valor |
 |---|---|
 | **Estado** | Aceptado |

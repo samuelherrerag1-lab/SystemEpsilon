@@ -50,6 +50,7 @@ export const api = {
   createBuild: (planId: string) =>
     req<{ runId: string; streamUrl: string }>('/builds', { method: 'POST', body: JSON.stringify({ planId }) }),
   getRun: (runId: string) => req<AgentRun>(`/builds/${runId}`),
+  verify: (runId: string) => req<QualityGateResult>(`/builds/${runId}/verify`, { method: 'POST', body: '{}' }),
   certify: (runId: string) => req<QualityGateResult>(`/builds/${runId}/certify`, { method: 'POST', body: '{}' }),
   getGate: (runId: string) => req<QualityGateResult>(`/builds/${runId}/gate`),
 };

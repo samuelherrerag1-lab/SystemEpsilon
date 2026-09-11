@@ -76,17 +76,19 @@ Detalle completo en [CONSTITUCIÓN](docs/CONSTITUCION.md).
 | [0015](docs/adr/ADR-0015-event-log-sse.md) | Event log append-only + `Last-Event-ID` |
 | [0016](docs/adr/ADR-0016-puertos-segregados.md) | Puertos segregados (ISP) |
 | [0017](docs/adr/ADR-0017-dag-de-plan.md) | Validación DAG del plan + wavefront |
+| [0018](docs/adr/ADR-0018-epsilon-construye-hades-entrante.md) | **Epsilon construye; Hades se desacopla y se inversa (QA entrante)** |
 
 ---
 
 ## Relación con el ecosistema
 
 ```
-SystemEpsilon  ──consume──▶  SystemHades (Swarm-QA :8787)   [compuerta, servicio externo, keyless]
-SystemEpsilon  ──usa──────▶  OpenCode (CLI/servidor)        [única superficie con modelos]
+SystemEpsilon  ──usa──────▶  OpenCode (CLI/servidor)        [única superficie con modelos; keyless]
+SystemEpsilon  ──verifica─▶  Compuerta interna (Epsilon)    [typecheck/test/build; sin Hades]
+SystemEpsilon  ◀──QA───────  SystemHades (Swarm-QA :8787)   [entrante, OPCIONAL, diferido — ADR-0018]
 SystemEpsilon  ──aprende──▶  SystemZeus (hexagonal + tokens)
 SystemEpsilon  ──aprende──▶  Cerebro-de-Agentes (Zod, gobernanza, worktrees)
-SystemEpsilon  ──futuro───▶  QA-solver (segunda compuerta)
+SystemEpsilon  ──futuro───▶  QA-solver (compuerta alternativa de código)
 ```
 
 ---

@@ -4,6 +4,7 @@ import type {
   ChatSession,
   ExecutionPlan,
   Project,
+  QaReport,
   QualityGateResult,
   RoleBinding,
   TechnicalSpec,
@@ -19,6 +20,7 @@ export class MemoryRepository implements EpsilonRepository {
   private readonly plans = new Map<string, ExecutionPlan>();
   private readonly runs = new Map<string, AgentRun>();
   private readonly gates = new Map<string, QualityGateResult>();
+  private readonly qaReports = new Map<string, QaReport>();
   private readonly roles = new Map<string, RoleBinding>();
   private readonly opencodeSessions = new Map<string, string>();
 
@@ -86,6 +88,22 @@ export class MemoryRepository implements EpsilonRepository {
   }
   async getGate(buildRunId: string): Promise<QualityGateResult | null> {
     return this.gates.get(buildRunId) ?? null;
+  }
+
+  async saveQaReport(report: QaReport): Promise<QaReport> {
+    this.qaReports.set(report.id, report);
+    return report;
+  }
+  async getQaReport(id: string): Promise<QaReport | null> {
+    return this.qaReports.get(id) ?? null;
+  }
+  async listQaReports(projectId?: string): Promise<QaReport[]> {
+    const all = [...this.qaReports.values()];
+    return projectId ? all.filter((r) => r.projectId === projectId) : all;
+  }
+  async updateQaReport(report: QaReport): Promise<QaReport> {
+    this.qaReports.set(report.id, report);
+    return report;
   }
 
   async listRoles(): Promise<RoleBinding[]> {

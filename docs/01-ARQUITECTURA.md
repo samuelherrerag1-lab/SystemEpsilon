@@ -76,7 +76,7 @@ graph LR
 | `PlanningAgentPort` | Generar plan | OpenCode `epsilon-planner` |
 | `ExecutionAgentPort` | Ejecutar build / abortar | OpenCode `epsilon-builder` |
 | `IsolationPort` | Aislar y revertir cambios | git worktree + snapshot FS |
-| `QualityGatePort` | Certificar un build | Hades HTTP client |
+| `QualityGatePort` | Verificar un build | `InternalVerificationGate` (por defecto) / Hades (opcional, entrante) |
 | `ConversationRepoPort` | Persistir sesiones/specs/planes/runs | Postgres (Drizzle) |
 | `EventLogPort` | Append-only de eventos + replay | Postgres + SSE |
 
@@ -90,7 +90,7 @@ sequenceDiagram
   participant ARC as Arquitecto (LLM)
   participant OC as OpenCode CLI
   participant ISO as IsolationPort
-  participant H as Hades
+  participant G as Verificación interna
 
   U->>D: Idea en lenguaje natural
   D->>API: POST /chat (stream)
@@ -107,11 +107,12 @@ sequenceDiagram
   API->>OC: run --agent build --format json (cwd=worktree)
   OC-->>API: stream JSON (tools, diffs)
   API-->>D: Live execution
-  API->>H: POST /api/runs (certificar)
-  H-->>API: stream + Health Score
-  API-->>D: QualityGateResult
-  alt score < umbral
-    API->>OC: build con AGENT_FIX_PROMPT (heal)
+  API->>G: verify (typecheck/test/build en aislamiento)
+  G-->>API: QualityGateResult (interno)
+  API-->>D: Estado de verificación
+  note over API,H: Hades es OPCIONAL y entrante (ADR-0018): envía QA a /api/qa/intake; el humano revisa y aprueba
+  alt verificación falla
+    API->>OC: build de corrección (heal, interno)
   end
 ```
 
@@ -134,6 +135,7 @@ sequenceDiagram
 ## 8. Decisiones relacionadas
 
 - [ADR-0002: Hades como servicio externo](adr/ADR-0002-hades-servicio-externo.md)
+- [ADR-0018: Epsilon construye; Hades entrante](adr/ADR-0018-epsilon-construye-hades-entrante.md)
 - [ADR-0003: Plan/Build vía `--agent`](adr/ADR-0003-plan-build-via-agent.md)
 - [ADR-0005: Aislamiento de build](adr/ADR-0005-aislamiento-build.md)
 - [ADR-0006: Swarm multi-modelo](adr/ADR-0006-swarm-multimodelo.md)

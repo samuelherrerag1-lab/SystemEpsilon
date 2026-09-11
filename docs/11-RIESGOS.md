@@ -8,7 +8,7 @@
 | R2 | El agente `plan` muta archivos | Baja | Alto | `edit: deny` + verificación hash/mtime + rollback | F3 |
 | R3 | El build rompe el proyecto | Media | Alto | Worktree + snapshot + backups + rollback probado | F4 |
 | R4 | Pérdida de archivos ignorados | Media | Medio | Snapshot del FS además de git | F4 |
-| R5 | Hades no está disponible | Media | Medio | Health check previo; estado "no certificado" honesto; modo sidecar opcional | F5 |
+| R5 | Hades no está disponible | Media | Bajo | **Ya no es dependencia**: la compuerta interna verifica; Hades es opcional/entrante (ADR-0018) | F5 |
 | R6 | Cortes de SSE en Windows | Media | Medio | `X-Accel-Buffering: no`, heartbeat, reconexión con backoff, resume por `seq` | F4 |
 | R7 | Bucle infinito de auto-corrección | Media | Medio | Máx. intentos + corte por estancamiento + evidencia al humano | F6 |
 | R8 | Path traversal / fuga fuera del root | Baja | Alto | Guarda `path.relative` en todos los adaptadores | F3/F4 |
@@ -22,7 +22,7 @@
 | R16 | Alucinación en el plan | Media | Medio | Plan editable + revisión humana + verificación post-build | F3 |
 | R17 | Credenciales/secretos en logs | Baja | Alto | Logger con redacción; nunca persistir secretos en claro | F7 |
 | R18 | Recursión al apuntar Epsilon a sí mismo | Baja | Medio | Self-hosting guard (patrón Hades) | F1 |
-| R19 | Hades y Epsilon en versiones incompatibles | Media | Medio | Contrato versionado + `GET /api/meta` | F5 |
+| R19 | Hades y Epsilon en versiones incompatibles | Baja | Bajo | Contrato de intake versionado + `GET /api/meta` | F9 |
 | R20 | Scope creep (enjambre/QA-solver antes de tiempo) | Alta | Medio | Puertas de salida por fase; MVP mono-agente | Todo |
 | R21 | Corrupción de índice git / `EBUSY` por concurrencia en Windows | Media | Medio | Postgres advisory lock por proyecto + `git worktree prune` + backoff | F4 |
 | R22 | Pérdida/corrupción de eventos por reinicio del server | Media | Medio | Event log append-only con `seq` de Postgres (ADR-0015) | F1 |
@@ -45,7 +45,7 @@
 
 - El equipo es Windows; el shell es PowerShell; los procesos hijos pueden requerir `tree-kill` o Job Objects.
 - OpenCode CLI ≥ v1.18 permanece disponible y con tiers gratuitos.
-- Hades (`swarm-qa-studio`) puede correr localmente en `:8787`.
+- Hades (`swarm-qa-studio`) es **opcional** y puede correr localmente en `:8787` (diferido, F9).
 - El usuario aprueba cada plan antes del build (human-in-the-loop).
 
 ## 4. Dependencias externas y su caducidad
@@ -54,7 +54,7 @@
 |---|---|---|
 | OpenCode CLI | No hay plan/build | Otro runner tras los puertos de agente (p. ej. ACP/SDK) |
 | Tier gratuitos (Zen/Go/TokenRouter) | Aumenta coste o se bloquea | Conmutar proveedor; Ollama local para tareas acotadas |
-| Hades | No hay certificación | Estado "no certificado"; QA-solver como compuerta alternativa (futuro) |
+| Hades | No hay QA externo | Epsilon verifica internamente (compuerta por defecto); QA entrante opcional |
 | Postgres | No hay persistencia | `embedded-postgres` (patrón Hades) |
 
 ---

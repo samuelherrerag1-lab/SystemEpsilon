@@ -9,7 +9,7 @@ Se parte de `SystemHades/apps/dashboard` (probado) y se adapta a los tokens de E
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│  Barra superior: proyecto · fase · estado OpenCode/Hades · [☰ colapsar]        │
+│  Barra superior: proyecto · fase · estado OpenCode · persistencia · [☰ colapsar]  │
 ├───────────────────────┬────────────────────────┬─────────────────────────────┤
 │  1. ARCHITECT CHAT    │  2. PLAN VIEWER        │  3. LIVE EXECUTION          │
 │  (28%)                │  (36%)                 │  (36%)                      │
@@ -19,7 +19,7 @@ Se parte de `SystemHades/apps/dashboard` (probado) y se adapta a los tokens de E
 │  Spec renderizada     │  Edición inline        │  Lista de archivos/diffs    │
 │  CTA: Solicitar Plan  │  CTA: Implementar      │  QA Gate + SwarmTree        │
 ├───────────────────────┴────────────────────────┴─────────────────────────────┤
-│  BARRA INFERIOR: dependencias (opencode, hades) · umbral · [🛡️ Ejecutar Hades] │
+│  BARRA INFERIOR: dependencias (opencode) · umbral · [🛡️ Verificar Build] · [📥 QA]  │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -49,9 +49,8 @@ components/
 │   ├── ReasoningTree.tsx
 │   └── ModifiedFiles.tsx
 ├── gate/
-│   ├── QualityGatePanel.tsx
-│   ├── SwarmTree.tsx            # reutilizado de Hades
-│   ├── DimensionalPanel.tsx     # reutilizado de Hades
+│   ├── QualityGatePanel.tsx     # verificación interna de Epsilon
+│   ├── QaInbox.tsx              # QA entrante (Hades) para revisar/aprobar
 │   └── FindingList.tsx
 └── common/
     ├── ErrorBoundary.tsx
@@ -69,7 +68,7 @@ components/
 ## 5. Consumo SSE (pseudo)
 
 ```ts
-const es = new EventSource(`/api/conductor/builds/${runId}/stream`);
+const es = new EventSource(`/api/builds/${runId}/stream`);
 es.addEventListener('stream', (e) => appendEvent(JSON.parse(e.data)));
 es.addEventListener('gate',   (e) => setGate(JSON.parse(e.data)));
 es.addEventListener('done',   () => es.close());
@@ -105,7 +104,7 @@ Radio 8–10px (pills 999px). Sin sombras decorativas, glassmorphism, neón ni g
 
 - `ErrorBoundary` por sección (un panel no tumba la app).
 - Estados vacíos con mensaje y acción (no pantallas en blanco).
-- Banners para offline / Hades caído / binario ausente.
+- Banners para offline / OpenCode no disponible / QA pendiente de revisión.
 
 ## 9. i18n y copy
 

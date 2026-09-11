@@ -21,6 +21,7 @@
       "@epsilon/opencode": ["packages/opencode/src/index.ts"],
       "@epsilon/isolation": ["packages/isolation/src/index.ts"],
       "@epsilon/hades": ["packages/hades/src/index.ts"],
+      "@epsilon/verification": ["packages/verification/src/index.ts"],
       "@epsilon/persistence": ["packages/persistence/src/index.ts"]
     }
   },
