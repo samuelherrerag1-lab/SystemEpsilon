@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { StreamEvent } from '@epsilon/contracts';
 import type {
   AgentInfo,
+  ArchitectChunk,
   ArchitectLlmPort,
-  ArchitectTextChunk,
   ArchitectTurnInput,
   BuildInput,
   BuildResult,
@@ -186,7 +186,7 @@ export class OpencodeServerAdapter
    * `opencodeSessionId` entre turnos. La respuesta se entrega como un chunk.
    * (El streaming token-a-token real vía `GET /event` se integra en F0/F2.)
    */
-  async *chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectTextChunk> {
+  async *chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectChunk> {
     let sessionId = input.opencodeSessionId;
     if (!sessionId) {
       sessionId = await this.createSession(input.projectPath, 'epsilon:architect');
@@ -200,8 +200,12 @@ export class OpencodeServerAdapter
       method: 'POST',
       body: JSON.stringify(body),
     });
-    const text = collectText(res.parts);
-    yield { text, opencodeSessionId: sessionId };
+    for (const part of res.parts ?? []) {
+      if (part.type === 'text' && typeof part.text === 'string') {
+        yield { type: 'text', text: part.text, opencodeSessionId: sessionId };
+      }
+    }
+    yield { type: 'text', text: '', opencodeSessionId: sessionId };
   }
 }
 

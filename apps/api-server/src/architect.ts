@@ -1,4 +1,4 @@
-import type { ArchitectLlmPort, ArchitectTextChunk, ArchitectTurnInput } from '@epsilon/opencode';
+import type { ArchitectChunk, ArchitectLlmPort, ArchitectTurnInput } from '@epsilon/opencode';
 
 export interface DeterministicReply {
   content: string;
@@ -41,8 +41,8 @@ export function deterministicReply(message: string): DeterministicReply {
 }
 
 export class FallbackArchitect implements ArchitectLlmPort {
-  async *chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectTextChunk> {
+  async *chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectChunk> {
     const reply = deterministicReply(input.message);
-    yield { text: reply.content };
+    yield { type: 'text', text: reply.content };
   }
 }

@@ -24,7 +24,14 @@ React 19 · Vite 7 · Tailwind 4 · `lucide-react` · `react-markdown` · `zod`.
   Overlays: Worktree drawer · Modales (modelos, spec) · Paleta de comandos
 ```
 
-## 3. Componentes (implementados)
+## 4. Chat fluido (Conductor)
+
+- **Envío optimista:** el mensaje del usuario aparece **de inmediato** (antes de la respuesta).
+- **Burbuja en vivo del Arquitecto:** al enviar se muestra una burbuja de "Pensando…" y, en cuanto llegan, se renderiza el **trace** en vivo: razonamiento (💭), tool-calls (🔧), pasos (▶️/⏹️) y errores (⚠️). El texto final llega con **efecto typed** (tokens en streaming + caret).
+- **Fluidez:** auto-scroll al fondo, animación `msg-enter` por mensaje, indicador de escritura.
+- El transporte SSE del Arquitecto emite eventos `token`, `reasoning`, `tool`, `step`, `trace_error`, `fallback` y `done`.
+
+## 5. Componentes (implementados)
 
 ```
 components/

@@ -85,8 +85,18 @@ export function sessionRoutes(ctx: AppContext): Hono {
           opencodeSessionId: opencodeSessionId ?? undefined,
         })) {
           if (chunk.opencodeSessionId) await ctx.repo.setOpencodeSession(session.id, chunk.opencodeSessionId);
-          full += chunk.text;
-          await stream.writeSSE({ event: 'token', data: JSON.stringify({ text: chunk.text }) });
+          if (chunk.type === 'text') {
+            full += chunk.text ?? '';
+            await stream.writeSSE({ event: 'token', data: JSON.stringify({ text: chunk.text ?? '' }) });
+          } else if (chunk.type === 'reasoning') {
+            await stream.writeSSE({ event: 'reasoning', data: JSON.stringify({ text: chunk.text ?? '' }) });
+          } else if (chunk.type === 'tool') {
+            await stream.writeSSE({ event: 'tool', data: JSON.stringify({ tool: chunk.tool }) });
+          } else if (chunk.type === 'step') {
+            await stream.writeSSE({ event: 'step', data: JSON.stringify({ text: chunk.text ?? '' }) });
+          } else if (chunk.type === 'error') {
+            await stream.writeSSE({ event: 'trace_error', data: JSON.stringify({ text: chunk.text ?? '' }) });
+          }
         }
       } catch (err) {
         usedFallback = true;

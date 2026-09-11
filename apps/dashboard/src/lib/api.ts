@@ -84,6 +84,11 @@ export const api = {
     req<Array<{ id: string; label: string; nodeIds: string[]; size: number }>>(
       `/vault/communities${projectId ? `?projectId=${projectId}` : ''}`,
     ),
+  semanticVault: (q: string, projectId?: string) =>
+    req<{ source: string; results: Array<{ node: VaultGraph['nodes'][number]; score: number }> }>(
+      `/vault/semantic?q=${encodeURIComponent(q)}${projectId ? `&projectId=${projectId}` : ''}`,
+    ),
+  exportVaultUrl: (projectId?: string) => `${BASE}/vault/export${projectId ? `?projectId=${projectId}` : ''}`,
 };
 
 export function buildStreamUrl(runId: string): string {
@@ -97,12 +102,28 @@ export interface ChatDonePayload {
   usedFallback: boolean;
 }
 
+export interface ChatToolInfo {
+  name: string;
+  title?: string;
+  status?: string;
+}
+
+export interface ChatTraceItem {
+  type: 'reasoning' | 'tool' | 'step' | 'error';
+  text?: string;
+  tool?: ChatToolInfo;
+}
+
 /** Consume el SSE de POST /sessions/:id/chat (fetch + ReadableStream). */
 export async function chatStream(
   sessionId: string,
   message: string,
   handlers: {
     onToken: (text: string) => void;
+    onReasoning?: (text: string) => void;
+    onTool?: (tool: ChatToolInfo) => void;
+    onStep?: (text: string) => void;
+    onTraceError?: (text: string) => void;
     onFallback?: (reason: string) => void;
     onDone: (payload: ChatDonePayload) => void;
   },
@@ -123,6 +144,10 @@ export async function chatStream(
 
   const dispatch = (event: string, data: string): void => {
     if (event === 'token') handlers.onToken((JSON.parse(data) as { text: string }).text);
+    else if (event === 'reasoning') handlers.onReasoning?.((JSON.parse(data) as { text: string }).text);
+    else if (event === 'tool') handlers.onTool?.((JSON.parse(data) as { tool: ChatToolInfo }).tool);
+    else if (event === 'step') handlers.onStep?.((JSON.parse(data) as { text: string }).text);
+    else if (event === 'trace_error') handlers.onTraceError?.((JSON.parse(data) as { text: string }).text);
     else if (event === 'fallback') handlers.onFallback?.((JSON.parse(data) as { reason: string }).reason);
     else if (event === 'done') handlers.onDone(JSON.parse(data) as ChatDonePayload);
   };

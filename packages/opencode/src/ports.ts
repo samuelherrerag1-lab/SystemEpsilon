@@ -109,12 +109,16 @@ export interface ArchitectTurnInput {
   opencodeSessionId?: string;
 }
 
-export interface ArchitectTextChunk {
-  text: string;
+export type ArchitectChunkType = 'text' | 'reasoning' | 'tool' | 'step' | 'error';
+
+export interface ArchitectChunk {
+  type: ArchitectChunkType;
+  text?: string;
+  tool?: { name: string; title?: string; status?: string };
   opencodeSessionId?: string;
 }
 
 export interface ArchitectLlmPort {
-  /** Streaming de un turno del Arquitecto. El primer chunk puede traer el sessionId. */
-  chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectTextChunk>;
+  /** Streaming de un turno del Arquitecto: texto, razonamiento, tools y pasos. */
+  chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectChunk>;
 }

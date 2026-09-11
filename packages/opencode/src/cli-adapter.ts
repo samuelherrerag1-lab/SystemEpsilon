@@ -4,8 +4,8 @@ import path from 'node:path';
 import type { StreamEvent } from '@epsilon/contracts';
 import type {
   AgentInfo,
+  ArchitectChunk,
   ArchitectLlmPort,
-  ArchitectTextChunk,
   ArchitectTurnInput,
   BuildInput,
   BuildResult,
@@ -196,7 +196,7 @@ export class OpencodeCliAdapter
   }
 
   /** Turno del Arquitecto por CLI con streaming real (JSON por línea). */
-  async *chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectTextChunk> {
+  async *chatArchitectStream(input: ArchitectTurnInput): AsyncIterable<ArchitectChunk> {
     const prompt = buildArchitectPrompt(input, !input.opencodeSessionId);
     const args = ['run', '--agent', input.agent ?? 'epsilon-architect', '--format', 'json', ...this.autoArgs(), '--dir', input.projectPath];
     if (input.opencodeSessionId) args.push('--session', input.opencodeSessionId);
@@ -211,29 +211,39 @@ export class OpencodeCliAdapter
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
-    const queue: string[] = [];
+    const queue: ArchitectChunk[] = [];
     let wake: (() => void) | null = null;
     let done = false;
     let code = 0;
     let buffer = '';
     let capturedSession: string | undefined;
+    let seq = 0;
 
-    const push = (text: string): void => {
-      if (text.length === 0) return;
-      queue.push(text);
+    const emit = (chunk: ArchitectChunk): void => {
+      queue.push(chunk);
       wake?.();
       wake = null;
     };
 
     const handleLine = (line: string): void => {
       if (line.length === 0) return;
+      let parsed: unknown;
       try {
-        const evt = JSON.parse(line) as { type?: string; sessionID?: string; part?: { type?: string; text?: string } };
-        if (typeof evt.sessionID === 'string' && !capturedSession) capturedSession = evt.sessionID;
-        if (evt.type === 'text' && typeof evt.part?.text === 'string') push(evt.part.text);
+        parsed = JSON.parse(line);
       } catch {
-        if (!line.startsWith('{')) push(line);
+        if (!line.startsWith('{')) emit({ type: 'text', text: line, opencodeSessionId: capturedSession });
+        return;
       }
+      const evt = parsed as { sessionID?: string };
+      if (typeof evt.sessionID === 'string' && !capturedSession) capturedSession = evt.sessionID;
+      const norm = normalizeEvent(parsed, 'chat', seq++);
+      if (!norm) return;
+      if (norm.type === 'text') emit({ type: 'text', text: norm.text ?? '', opencodeSessionId: capturedSession });
+      else if (norm.type === 'reasoning') emit({ type: 'reasoning', text: norm.text ?? '', opencodeSessionId: capturedSession });
+      else if (norm.type === 'tool') emit({ type: 'tool', tool: norm.tool, opencodeSessionId: capturedSession });
+      else if (norm.type === 'step_start' || norm.type === 'step_finish')
+        emit({ type: 'step', text: norm.type, opencodeSessionId: capturedSession });
+      else if (norm.type === 'error') emit({ type: 'error', text: norm.text ?? 'error', opencodeSessionId: capturedSession });
     };
 
     child.stdout?.on('data', (chunk: Buffer) => {
@@ -267,7 +277,7 @@ export class OpencodeCliAdapter
         });
         continue;
       }
-      yield { text: queue.shift()!, opencodeSessionId: capturedSession };
+      yield queue.shift()!;
     }
     if (code !== 0) throw new Error(`OpenCode arquitecto terminó con código ${code}`);
   }

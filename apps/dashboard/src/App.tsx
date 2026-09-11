@@ -10,7 +10,7 @@ import type {
   RoleBinding,
   StreamEvent,
 } from '@epsilon/contracts';
-import { api, buildStreamUrl, chatStream, type Meta } from './lib/api.js';
+import { api, buildStreamUrl, chatStream, type ChatTraceItem, type Meta } from './lib/api.js';
 import type { AppView } from './lib/views.js';
 import { Sidebar } from './components/Sidebar.js';
 import { TopBar } from './components/TopBar.js';
@@ -38,6 +38,8 @@ export default function App() {
   const [phase, setPhase] = useState('DISCOVERY');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streamingText, setStreamingText] = useState('');
+  const [liveTrace, setLiveTrace] = useState<ChatTraceItem[]>([]);
+  const [pending, setPending] = useState(false);
   const [specReady, setSpecReady] = useState(false);
   const [plan, setPlan] = useState<ExecutionPlan | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
@@ -166,17 +168,38 @@ export default function App() {
   const send = (text: string) =>
     guard(async () => {
       if (!sessionId) return;
+      const optimistic: ChatMessage = {
+        id: `local-${Date.now()}`,
+        sessionId,
+        role: 'user',
+        content: text,
+        phase: phase as ChatMessage['phase'],
+        specCandidate: false,
+        createdAt: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, optimistic]);
       setStreamingText('');
-      await chatStream(sessionId, text, {
-        onToken: (t) => setStreamingText((prev) => prev + t),
-        onDone: (payload) => {
-          setMessages((prev) => [...prev, payload.userMessage, payload.architectMessage]);
-          setPhase(payload.phase);
-          if (payload.architectMessage.specCandidate) setSpecReady(true);
-          setStreamingText('');
-          void loadSessions();
-        },
-      });
+      setLiveTrace([]);
+      setPending(true);
+      try {
+        await chatStream(sessionId, text, {
+          onToken: (t) => setStreamingText((prev) => prev + t),
+          onReasoning: (t) => setLiveTrace((prev) => [...prev, { type: 'reasoning', text: t }]),
+          onTool: (tool) => setLiveTrace((prev) => [...prev, { type: 'tool', tool }]),
+          onStep: (t) => setLiveTrace((prev) => [...prev, { type: 'step', text: t }]),
+          onTraceError: (t) => setLiveTrace((prev) => [...prev, { type: 'error', text: t }]),
+          onDone: (payload) => {
+            setMessages((prev) => [...prev, payload.architectMessage]);
+            setPhase(payload.phase);
+            if (payload.architectMessage.specCandidate) setSpecReady(true);
+            setStreamingText('');
+            setLiveTrace([]);
+            void loadSessions();
+          },
+        });
+      } finally {
+        setPending(false);
+      }
     });
 
   const requestPlan = () =>
@@ -328,6 +351,8 @@ export default function App() {
               <ConductorView
                 messages={messages}
                 streamingText={streamingText}
+                liveTrace={liveTrace}
+                pending={pending}
                 plan={plan}
                 phase={phase}
                 specReady={specReady}

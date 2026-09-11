@@ -50,7 +50,8 @@ plan ─ejecuta→ run
 | **Búsqueda** rankeada (label/subtitle/tags/meta) | `GET /api/vault/search?q=&projectId=` | ✅ |
 | **Timeline** (eventos ordenados por tiempo) | `GET /api/vault/timeline?projectId=` | ✅ |
 | **Comunidades** (componentes conexas) | `GET /api/vault/communities?projectId=` | ✅ |
-| Búsqueda semántica con embeddings | — | ⏳ futuro (requiere modelo de embeddings local) |
+| **Búsqueda semántica** (embeddings locales) | `GET /api/vault/semantic?q=&projectId=` | ✅ (Ollama `nomic-embed-text` con fallback hash determinista keyless) |
+| **Export Obsidian** (notas markdown) | `GET /api/vault/export?projectId=` | ✅ |
 | Edición de notas markdown del vault | — | ⏳ futuro |
 
 > **Keyless:** todo el grafo se deriva de Postgres local; sin servicios externos.

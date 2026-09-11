@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Share2, RefreshCw, X, Search, Clock, Network } from 'lucide-react';
+import { Share2, RefreshCw, X, Search, Clock, Network, Download } from 'lucide-react';
 import type { VaultGraph, VaultNode } from '@epsilon/contracts';
 import { api } from '../lib/api.js';
 
@@ -46,6 +46,8 @@ export function VaultView({ projectId }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
+  const [mode, setMode] = useState<'text' | 'semantic'>('text');
+  const [embedSource, setEmbedSource] = useState('');
   const [results, setResults] = useState<Array<{ node: VaultNode; score: number }>>([]);
   const [insights, setInsights] = useState<Insights>('none');
   const [timeline, setTimeline] = useState<Array<{ id: string; at: string; type: string; label: string }>>([]);
@@ -89,11 +91,18 @@ export function VaultView({ projectId }: Props) {
       return;
     }
     try {
-      setResults(await api.searchVault(query.trim(), projectId));
+      if (mode === 'semantic') {
+        const res = await api.semanticVault(query.trim(), projectId);
+        setEmbedSource(res.source);
+        setResults(res.results.filter((r) => r.score > 0.05));
+      } else {
+        setEmbedSource('');
+        setResults(await api.searchVault(query.trim(), projectId));
+      }
     } catch {
       setResults([]);
     }
-  }, [query, projectId]);
+  }, [query, projectId, mode]);
   useEffect(() => {
     const t = setTimeout(() => void runSearch(), 250);
     return () => clearTimeout(t);
@@ -275,15 +284,30 @@ export function VaultView({ projectId }: Props) {
         </div>
 
         <div className="flex items-center space-x-1.5 min-w-0">
-          <div className="hidden sm:flex items-center space-x-1 bg-app-card border-subtle rounded-xl px-2 py-1">
-            <Search className="w-3 h-3 text-app-subtle" />
+          <div className="hidden sm:flex items-center space-x-1 bg-app-card border-subtle rounded-xl px-1.5 py-1">
+            <Search className="w-3 h-3 text-app-subtle ml-0.5" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar nodo…"
               className="bg-transparent text-[11px] text-white placeholder-app-subtle outline-none w-28"
             />
+            <button
+              onClick={() => setMode((m) => (m === 'text' ? 'semantic' : 'text'))}
+              className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${mode === 'semantic' ? 'bg-purple-900/50 text-purple-200' : 'text-app-subtle hover:text-white'}`}
+              title="Alternar búsqueda semántica (embeddings locales)"
+            >
+              {mode === 'semantic' ? `sem:${embedSource || '…'}` : 'texto'}
+            </button>
           </div>
+          <a
+            href={api.exportVaultUrl(projectId)}
+            download="epsilon-vault.md"
+            className="p-1.5 rounded-lg text-app-muted hover:text-white transition"
+            title="Exportar vault (Obsidian Markdown)"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </a>
           <button onClick={() => openInsights('timeline')} className={`p-1.5 rounded-lg transition ${insights === 'timeline' ? 'bg-app-card text-white' : 'text-app-muted hover:text-white'}`} title="Timeline">
             <Clock className="w-3.5 h-3.5" />
           </button>

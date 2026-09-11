@@ -8,6 +8,7 @@ import type {
   VaultTimelineEntry,
 } from '@epsilon/contracts';
 import type { AppContext } from '../context.js';
+import { cosine, embedText } from '../usecases/embedding.js';
 
 /**
  * Vault / Graphiti (docs/22). Grafo de conocimiento temporal derivado de las
@@ -245,6 +246,48 @@ export function vaultRoutes(ctx: AppContext): Hono {
     });
     communities.sort((a, b) => b.size - a.size);
     return c.json(communities);
+  });
+
+  // Búsqueda semántica local (embeddings Ollama con fallback hash).
+  app.get('/vault/semantic', async (c) => {
+    const q = (c.req.query('q') ?? '').trim();
+    if (q.length === 0) return c.json({ source: 'hash', results: [] });
+    const graph = await buildGraph(ctx, c.req.query('projectId'));
+    const query = await embedText(q);
+    const scored = await Promise.all(
+      graph.nodes.map(async (node) => {
+        const text = `${node.label} ${node.subtitle} ${node.tags.join(' ')} ${JSON.stringify(node.meta)}`;
+        const { vector } = await embedText(text);
+        return { node, score: cosine(query.vector, vector) };
+      }),
+    );
+    scored.sort((a, b) => b.score - a.score);
+    return c.json({ source: query.source, results: scored.slice(0, 25) });
+  });
+
+  // Exportación estilo Obsidian: notas markdown por entidad en un único documento.
+  app.get('/vault/export', async (c) => {
+    const graph = await buildGraph(ctx, c.req.query('projectId'));
+    const lines: string[] = ['# SystemEpsilon Vault Export', `> Generado: ${graph.generatedAt}`, ''];
+    for (const node of graph.nodes) {
+      if (node.type === 'file') continue;
+      lines.push(`## ${node.label}`);
+      lines.push(`- tipo: ${node.type}`);
+      if (node.subtitle) lines.push(`- resumen: ${node.subtitle}`);
+      if (node.at) lines.push(`- fecha: ${node.at}`);
+      if (node.tags.length > 0) lines.push(`- tags: ${node.tags.map((t) => `#${t}`).join(' ')}`);
+      const meta = node.meta as { problem?: string; summary?: string; content?: string };
+      if (meta.problem) lines.push('', meta.problem);
+      if (meta.content) lines.push('', meta.content);
+      if (meta.summary) lines.push('', meta.summary);
+      const rel = graph.edges.filter((e) => e.from === node.id || e.to === node.id);
+      if (rel.length > 0) {
+        lines.push('', '### Relaciones');
+        for (const e of rel) lines.push(`- ${e.from} --${e.label}--> ${e.to}`);
+      }
+      lines.push('', '---', '');
+    }
+    return c.text(lines.join('\n'));
   });
 
   return app;
