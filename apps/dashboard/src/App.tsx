@@ -109,6 +109,15 @@ export default function App() {
       setGate(await api.verify(runId));
     });
 
+  const autoheal = () =>
+    guard(async () => {
+      if (!runId) return;
+      setGate(null);
+      setEvents([]);
+      subscribe(runId);
+      await api.autoheal(runId);
+    });
+
   return (
     <div className="flex flex-col h-full min-h-0">
       <header className="flex items-center gap-3 px-4 py-3 border-b hairline">
@@ -177,6 +186,7 @@ export default function App() {
               busy={busy}
               canCertify={Boolean(runId) && events.some((e) => e.type === 'done')}
               onCertify={certify}
+              onAutoheal={autoheal}
             />
           </div>
         </main>

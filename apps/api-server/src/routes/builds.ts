@@ -5,10 +5,13 @@ import { randomUUID } from 'node:crypto';
 import {
   CertifyRequestSchema,
   ExecuteBuildRequestSchema,
+  VerifyRequestSchema,
   type AgentRun,
   type QualityGateResult,
 } from '@epsilon/contracts';
 import type { AppContext } from '../context.js';
+import { runAgentBuild } from '../usecases/build-exec.js';
+import { runHealLoop } from '../usecases/heal-loop.js';
 
 function buildPrompt(
   planSummary: string,
@@ -25,45 +28,17 @@ function buildPrompt(
   ].join('\n');
 }
 
-async function runBuild(ctx: AppContext, run: AgentRun, model?: string): Promise<void> {
+async function startBuild(ctx: AppContext, run: AgentRun, model?: string): Promise<void> {
   const project = await ctx.repo.getProject(run.projectId);
   if (!project) return;
-  try {
-    run.phase = 'isolating';
-    const { workdir, info } = await ctx.isolator.prepare(project.rootPath, run.runId);
-    run.isolation = info;
-    run.phase = 'running';
-    await ctx.repo.saveRun(run);
-    void ctx.events.append({ runId: run.runId, type: 'phase', at: new Date().toISOString(), text: 'isolating→running' });
+  const plan = run.planId ? await ctx.repo.getPlan(run.planId) : null;
+  const prompt = buildPrompt(plan?.summary ?? '', plan?.steps ?? []);
 
-    const plan = run.planId ? await ctx.repo.getPlan(run.planId) : null;
-    const result = await ctx.executor.executeBuild(
-      {
-        planPrompt: buildPrompt(plan?.summary ?? '', plan?.steps ?? []),
-        workdir,
-        runId: run.runId,
-        agent: run.agent,
-        model: model ? { providerId: ctx.config.architect.providerId, modelId: model } : undefined,
-      },
-      (event) => void ctx.events.append(event),
-    );
-
-    run.modifiedFiles = result.modifiedFiles;
-    run.sessionId = result.sessionId;
-    run.phase = 'completed';
-  } catch (err) {
-    run.phase = 'failed';
-    void ctx.events.append({
-      runId: run.runId,
-      type: 'error',
-      at: new Date().toISOString(),
-      text: err instanceof Error ? err.message : 'Fallo de build',
-    });
-    void ctx.events.append({ runId: run.runId, type: 'done', at: new Date().toISOString() });
-  } finally {
-    run.finishedAt = new Date().toISOString();
-    await ctx.repo.saveRun(run);
+  const outcome = await runAgentBuild(ctx, run, project, prompt, { model });
+  if (outcome.failed) {
+    void ctx.events.append({ runId: run.runId, type: 'error', at: new Date().toISOString(), text: 'build falló' });
   }
+  void ctx.events.append({ runId: run.runId, type: 'done', at: new Date().toISOString() });
 }
 
 export function buildRoutes(ctx: AppContext): Hono {
@@ -89,7 +64,7 @@ export function buildRoutes(ctx: AppContext): Hono {
       startedAt: new Date().toISOString(),
     };
     await ctx.repo.saveRun(run);
-    void runBuild(ctx, run, model);
+    void startBuild(ctx, run, model);
     return c.json({ runId, status: 'queued', streamUrl: `/api/builds/${runId}/stream` }, 202);
   });
 
@@ -121,7 +96,7 @@ export function buildRoutes(ctx: AppContext): Hono {
         setTimeout(() => {
           unsubscribe();
           resolve();
-        }, 5 * 60_000);
+        }, 10 * 60_000);
       });
     });
   });
@@ -133,6 +108,50 @@ export function buildRoutes(ctx: AppContext): Hono {
     run.phase = 'failed';
     await ctx.repo.saveRun(run);
     return c.json({ aborted: true });
+  });
+
+  /** Compuerta interna (ADR-0018). Opcionalmente dispara el bucle de auto-corrección. */
+  app.post('/builds/:runId/verify', zValidator('json', VerifyRequestSchema.optional()), async (c) => {
+    const run = await ctx.repo.getRun(c.req.param('runId'));
+    if (!run) return c.json({ error: 'not_found', message: 'Run no encontrado' }, 404);
+    const project = await ctx.repo.getProject(run.projectId);
+    if (!project) return c.json({ error: 'not_found', message: 'Proyecto no encontrado' }, 404);
+
+    const body = c.req.valid('json') ?? {};
+    const threshold = body.threshold ?? ctx.config.quality.threshold;
+
+    try {
+      const gate = await ctx.gate.verify({
+        runId: run.runId,
+        projectPath: project.rootPath,
+        workdir: run.isolation.worktreePath,
+        threshold,
+      });
+      await ctx.repo.saveGate(gate);
+
+      if (body.autoCorrect && !gate.passed) {
+        void runHealLoop(ctx, run.runId, { threshold, maxAttempts: body.maxAttempts });
+      }
+      return c.json(gate, 202);
+    } catch (err) {
+      return c.json(
+        { error: 'VERIFICATION_FAILED', message: err instanceof Error ? err.message : 'Fallo de verificación' },
+        500,
+      );
+    }
+  });
+
+  /** Dispara el bucle de auto-corrección interno explícitamente. */
+  app.post('/builds/:runId/autoheal', zValidator('json', VerifyRequestSchema.optional()), async (c) => {
+    const run = await ctx.repo.getRun(c.req.param('runId'));
+    if (!run) return c.json({ error: 'not_found', message: 'Run no encontrado' }, 404);
+    const body = c.req.valid('json') ?? {};
+    void runHealLoop(ctx, run.runId, {
+      threshold: body.threshold,
+      maxAttempts: body.maxAttempts,
+      model: undefined,
+    });
+    return c.json({ status: 'healing', runId: run.runId, streamUrl: `/api/builds/${run.runId}/stream` }, 202);
   });
 
   app.post('/builds/:runId/certify', async (c) => {
@@ -165,33 +184,6 @@ export function buildRoutes(ctx: AppContext): Hono {
     const gate = await ctx.repo.getGate(c.req.param('runId'));
     if (!gate) return c.json({ error: 'not_found', message: 'Sin resultado de compuerta' }, 404);
     return c.json(gate);
-  });
-
-  /**
-   * Compuerta interna de Epsilon (ADR-0018): ejecuta typecheck/test/build en el
-   * aislamiento. Epsilon es autónomo; no depende de Hades.
-   */
-  app.post('/builds/:runId/verify', async (c) => {
-    const run = await ctx.repo.getRun(c.req.param('runId'));
-    if (!run) return c.json({ error: 'not_found', message: 'Run no encontrado' }, 404);
-    const project = await ctx.repo.getProject(run.projectId);
-    if (!project) return c.json({ error: 'not_found', message: 'Proyecto no encontrado' }, 404);
-
-    try {
-      const gate = await ctx.gate.verify({
-        runId: run.runId,
-        projectPath: project.rootPath,
-        workdir: run.isolation.worktreePath,
-        threshold: ctx.config.quality.threshold,
-      });
-      await ctx.repo.saveGate(gate);
-      return c.json(gate, 202);
-    } catch (err) {
-      return c.json(
-        { error: 'VERIFICATION_FAILED', message: err instanceof Error ? err.message : 'Fallo de verificación' },
-        500,
-      );
-    }
   });
 
   return app;

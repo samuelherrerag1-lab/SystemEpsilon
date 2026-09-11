@@ -69,7 +69,8 @@ Eventos SSE: `snapshot`, `stream` (`StreamEvent`), `permission`, `done`, `error`
 
 | Método | Ruta | Body | Descripción |
 |---|---|---|---|
-| POST | `/api/builds/:runId/verify` | `{ threshold? }` | **Compuerta interna** (typecheck/test/build) |
+| POST | `/api/builds/:runId/verify` | `{ threshold?, autoCorrect?, maxAttempts? }` | **Compuerta interna** (typecheck/test/build) |
+| POST | `/api/builds/:runId/autoheal` | `{ threshold?, maxAttempts? }` | Bucle de auto-corrección interno (F6) |
 | POST | `/api/builds/:runId/certify` | `{ missionId?, threshold? }` | Hades (opcional/diferido) |
 | GET | `/api/builds/:runId/gate/stream` | — | **SSE** de certificación |
 | GET | `/api/builds/:runId/gate` | — | Último `QualityGateResult` |

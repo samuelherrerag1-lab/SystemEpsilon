@@ -7,9 +7,10 @@ interface Props {
   busy: boolean;
   canCertify: boolean;
   onCertify: () => void;
+  onAutoheal: () => void;
 }
 
-export function QualityGatePanel({ gate, threshold, busy, canCertify, onCertify }: Props) {
+export function QualityGatePanel({ gate, threshold, busy, canCertify, onCertify, onAutoheal }: Props) {
   return (
     <section className="surface rounded-xl overflow-hidden">
       <header className="flex items-center justify-between px-4 py-3 border-b hairline">
@@ -55,6 +56,15 @@ export function QualityGatePanel({ gate, threshold, busy, canCertify, onCertify 
                   </li>
                 ))}
               </ul>
+            )}
+            {!gate.passed && (
+              <button
+                onClick={onAutoheal}
+                disabled={busy}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium bg-amber-500/15 border border-amber-400/30 text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+              >
+                🔁 Auto-corregir y re-verificar
+              </button>
             )}
           </>
         )}

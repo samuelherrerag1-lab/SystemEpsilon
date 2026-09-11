@@ -59,7 +59,8 @@ apps/api-server/
 | POST | `/api/plans/:id/approve` | Aprobar plan | — |
 | POST | `/api/builds` | Ejecutar build (agente `epsilon-builder`) | 202 + runId |
 | GET | `/api/builds/:runId/stream` | **SSE** de ejecución (reanudable) | **SSE** |
-| POST | `/api/builds/:runId/verify` | **Compuerta interna de Epsilon** (typecheck/test/build) | — |
+| POST | `/api/builds/:runId/verify` | **Compuerta interna** `{ threshold?, autoCorrect?, maxAttempts? }` | — |
+| POST | `/api/builds/:runId/autoheal` | Bucle de auto-corrección interno (F6) | **SSE** (mismo stream) |
 | POST | `/api/builds/:runId/certify` | Hades (opcional, diferido, entrante) | — |
 | GET | `/api/builds/:runId/gate` | Último `QualityGateResult` | — |
 | POST | `/api/builds/:runId/abort` | Cancelar | — |

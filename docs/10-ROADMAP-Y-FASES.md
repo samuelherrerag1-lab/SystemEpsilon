@@ -2,6 +2,8 @@
 
 > Regla: no se inicia una fase sin cerrar el criterio de salida de la anterior. Cada fase produce un artefacto verificable.
 
+> **Estado de implementación (11-sep-2026):** F1 (andamiaje + driver), F2 (Arquitecto real vía OpenCode con SSE), F3 (plan + DAG), F4 (build con aislamiento y SSE), F5 (compuerta interna) y F6 (bucle de auto-corrección interno) están **implementados**. Pendiente de verificación en vivo con OpenCode real: F0 (sonda del servidor), y F9 (Hades entrante) diferido.
+
 > **Ley 1 aplica a todas las fases:** ninguna fase introduce claves de proveedor; todo modelo pasa por OpenCode. Las pruebas con procesos de OpenCode deben usar puertos dedicados y gestionar solo sus propios PID (nunca matar procesos por nombre).
 
 ## Resumen

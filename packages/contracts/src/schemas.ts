@@ -242,6 +242,13 @@ export const ExecuteBuildRequestSchema = z.object({
 });
 export type ExecuteBuildRequest = z.infer<typeof ExecuteBuildRequestSchema>;
 
+export const VerifyRequestSchema = z.object({
+  threshold: z.number().min(0).max(100).optional(),
+  autoCorrect: z.boolean().optional(),
+  maxAttempts: z.number().int().positive().max(10).optional(),
+});
+export type VerifyRequest = z.infer<typeof VerifyRequestSchema>;
+
 // ── Capa 3: Compuerta ────────────────────────────────────────────────
 
 export const QualityGateResultSchema = z.object({
