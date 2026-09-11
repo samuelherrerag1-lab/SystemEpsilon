@@ -54,6 +54,8 @@ Detalle completo en [CONSTITUCIÓN](docs/CONSTITUCION.md).
 | 19 | [Referencia API](docs/19-API-REFERENCE.md) | Endpoints y estados |
 | 20 | [Observabilidad](docs/20-OBSERVABILIDAD-Y-ERRORES.md) | Logs, errores, auditoría |
 | 21 | [Análisis de robustez (Antigravity)](docs/21-ANALISIS-DE-ROBUSTEZ-Y-PROPUESTAS-TECNOLOGICAS.md) | Propuestas tecnológicas y hardening |
+| — | [Sonda F0 de OpenCode](docs/OPENCODE_F0_PROBE.md) | Evidencia real del ejecutor (agentes, errores) |
+| — | [Esquema de eventos](docs/OPENCODE_EVENT_SCHEMA.md) | JSON de OpenCode (`--format json`) |
 
 ### Decisiones arquitectónicas (ADR)
 

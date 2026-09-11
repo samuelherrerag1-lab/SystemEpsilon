@@ -20,6 +20,11 @@ interface RawEvent {
     diff?: string;
     path?: string;
   };
+  error?: {
+    name?: string;
+    message?: string;
+    data?: { message?: string };
+  };
 }
 
 export function normalizeEvent(raw: unknown, runId: string, seq: number): StreamEvent | null {
@@ -60,7 +65,11 @@ export function normalizeEvent(raw: unknown, runId: string, seq: number): Stream
         },
       };
     case 'error':
-      return { ...base, type: 'error', text: evt.part?.text ?? 'error' };
+      return {
+        ...base,
+        type: 'error',
+        text: evt.error?.data?.message ?? evt.error?.message ?? evt.error?.name ?? evt.part?.text ?? 'error',
+      };
     case 'done':
       return { ...base, type: 'done' };
     default:

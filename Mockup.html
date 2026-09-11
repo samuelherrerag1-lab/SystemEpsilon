@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SystemEpsilon — AI Tech Lead & Software Conductor</title>
+  
+  <!-- Fonts: Inter & JetBrains Mono (Estilo Remotion / Linear / Vercel) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              black: '#000000',
+              bg: '#09090b',
+              surface: '#111114',
+              surfaceElevated: '#18181c',
+              border: 'rgba(255, 255, 255, 0.07)',
+              borderHover: 'rgba(255, 255, 255, 0.15)',
+              accent: '#6366f1',
+              accentHover: '#4f46e5',
+              certified: '#10b981',
+              process: '#3b82f6',
+              cognitive: '#8b5cf6',
+              pending: '#f59e0b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Scrollbars minimalistas */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
+
+    .hairline { border: 1px solid rgba(255, 255, 255, 0.07); }
+    .hairline-b { border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+    .hairline-t { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+    .hairline-r { border-right: 1px solid rgba(255, 255, 255, 0.07); }
+    .hairline-l { border-left: 1px solid rgba(255, 255, 255, 0.07); }
+
+    /* Transición suave para paneles colapsables */
+    .panel-transition {
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+  </style>
+</head>
+
+<body class="bg-brand-black text-zinc-200 font-sans antialiased overflow-hidden h-screen flex flex-col select-none">
+
+  <!-- ========================================================================= -->
+  <!-- 1. TOPBAR: ULTRA LIMPIA, MINIMALISTA Y ELEGANTE (ESTILO REMOTION / VERCEL)-->
+  <!-- ========================================================================= -->
+  <header class="h-12 bg-brand-bg hairline-b flex items-center justify-between px-4 z-40 shrink-0">
+    <!-- Left: Brand + Project Dropdown -->
+    <div class="flex items-center space-x-3">
+      <div class="flex items-center space-x-2">
+        <div class="w-6 h-6 rounded-md bg-gradient-to-tr from-indigo-500 to-violet-500 flex items-center justify-center font-mono font-bold text-white text-xs shadow-sm">
+          ε
+        </div>
+        <span class="font-semibold tracking-tight text-sm text-white">SystemEpsilon</span>
+      </div>
+
+      <span class="text-zinc-700">/</span>
+
+      <!-- Project Picker (Dropdown) -->
+      <div class="relative">
+        <button onclick="toggleDropdown('dropdown-project')" class="flex items-center space-x-1.5 px-2 py-1 rounded hover:bg-zinc-800/70 text-xs font-mono text-zinc-300 transition">
+          <i data-lucide="folder-git2" class="w-3.5 h-3.5 text-zinc-400"></i>
+          <span>SystemEpsilon</span>
+          <span class="text-zinc-500 text-[10px]">main</span>
+          <i data-lucide="chevron-down" class="w-3 h-3 text-zinc-500"></i>
+        </button>
+        <!-- Project Dropdown Menu -->
+        <div id="dropdown-project" class="hidden absolute left-0 top-8 w-56 bg-brand-surface hairline rounded-lg shadow-xl p-1 z-50 text-xs font-sans">
+          <div class="px-2 py-1.5 text-[10px] text-zinc-500 font-mono uppercase tracking-wider">Repositorios Registrados</div>
+          <button class="w-full text-left px-2 py-1.5 rounded hover:bg-zinc-800/80 flex items-center justify-between text-white font-medium">
+            <span>SystemEpsilon</span>
+            <span class="text-[10px] text-emerald-400 font-mono">Activo</span>
+          </button>
+          <button class="w-full text-left px-2 py-1.5 rounded hover:bg-zinc-800/80 flex items-center justify-between text-zinc-400">
+            <span>SystemHades (QA)</span>
+            <span class="text-[10px] text-zinc-500 font-mono">:8787</span>
+          </button>
+          <button class="w-full text-left px-2 py-1.5 rounded hover:bg-zinc-800/80 text-indigo-400 font-medium border-t border-zinc-800/80 mt-1 pt-1 flex items-center space-x-1.5">
+            <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+            <span>Abrir nueva carpeta...</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Stage Flow Tracker (Sutil y sin recargar) -->
+    <div class="flex items-center space-x-1 bg-zinc-950/80 hairline px-2 py-1 rounded-full text-xs">
+      <span class="px-2 py-0.5 rounded-full bg-zinc-800/70 text-zinc-300 font-medium flex items-center space-x-1">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+        <span>1. Entrevista</span>
+      </span>
+      <i data-lucide="chevron-right" class="w-3 h-3 text-zinc-600"></i>
+      <span class="px-2 py-0.5 rounded-full bg-violet-950/40 text-violet-300 font-medium hairline border-violet-700/40 flex items-center space-x-1">
+        <span class="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse"></span>
+        <span>2. Plan Aprobado</span>
+      </span>
+      <i data-lucide="chevron-right" class="w-3 h-3 text-zinc-600"></i>
+      <span class="px-2 py-0.5 text-zinc-500">3. Build Aislado</span>
+      <i data-lucide="chevron-right" class="w-3 h-3 text-zinc-600"></i>
+      <span class="px-2 py-0.5 text-zinc-500">4. Certificación</span>
+    </div>
+
+    <!-- Right: Quick Status, Hot-Swap Modal Trigger & Controls -->
+    <div class="flex items-center space-x-2">
+      <!-- Hades Score Badge (Abre Modal de Auditoría) -->
+      <button onclick="openModal('modal-hades')" class="flex items-center space-x-1.5 px-2.5 py-1 rounded bg-emerald-950/30 hover:bg-emerald-900/40 text-emerald-400 hairline border-emerald-800/30 text-xs transition">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+        <span class="font-mono font-medium">Hades 88%</span>
+      </button>
+
+      <!-- Active Model Button (Abre Modal de Model Registry / Hot-Swap) -->
+      <button onclick="openModal('modal-models')" class="flex items-center space-x-1.5 px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hairline text-xs transition">
+        <div class="w-1.5 h-1.5 rounded-full bg-indigo-400"></div>
+        <span class="font-mono" id="top-model-label">Zen Free (GLM-4.5)</span>
+        <i data-lucide="chevrons-up-down" class="w-3 h-3 text-zinc-500"></i>
+      </button>
+
+      <!-- Command Palette Trigger (Cmd+K) -->
+      <button onclick="openModal('modal-cmd')" class="p-1.5 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition" title="Paleta de Comandos (⌘K)">
+        <i data-lucide="search" class="w-3.5 h-3.5"></i>
+      </button>
+
+      <div class="h-3 w-px bg-zinc-800"></div>
+
+      <!-- Layout Toggles: Permite colapsar paneles para enfoque total -->
+      <div class="flex items-center space-x-0.5 bg-zinc-900/90 hairline p-0.5 rounded">
+        <button onclick="togglePanel('panel-chat')" id="toggle-btn-chat" class="p-1 rounded text-zinc-300 hover:bg-zinc-800 transition" title="Alternar Panel Chat">
+          <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+        </button>
+        <button onclick="togglePanel('panel-plan')" id="toggle-btn-plan" class="p-1 rounded text-zinc-300 hover:bg-zinc-800 transition" title="Alternar Panel Plan">
+          <i data-lucide="list-checks" class="w-3.5 h-3.5"></i>
+        </button>
+        <button onclick="togglePanel('panel-stream')" id="toggle-btn-stream" class="p-1 rounded text-zinc-300 hover:bg-zinc-800 transition" title="Alternar Panel Stream & Diff">
+          <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- 2. WORKSPACE DE 3 PANELES LIMPIO Y RESPONSIVO (PROGRESSIVE DISCLOSURE)    -->
+  <!-- ========================================================================= -->
+  <main class="flex-1 relative flex overflow-hidden divide-x divide-zinc-800/60 bg-brand-black">
+
+    <!-- --------------------------------------------------------------------- -->
+    <!-- PANEL 1: ARCHITECT CHAT (Colapsable y enfocado)                        -->
+    <!-- --------------------------------------------------------------------- -->
+    <section id="panel-chat" class="panel-transition w-[30%] min-w-[280px] flex flex-col bg-brand-bg h-full shrink-0">
+      <!-- Panel Header Limpio -->
+      <div class="h-9 px-3.5 flex items-center justify-between hairline-b bg-brand-surface/50 text-xs">
+        <div class="flex items-center space-x-2 text-zinc-300 font-medium">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-violet-400"></i>
+          <span>Arquitecto Cognitivo</span>
+        </div>
+        <span class="text-[10px] font-mono text-zinc-500">edit: deny</span>
+      </div>
+
+      <!-- Chat Stream -->
+      <div class="flex-1 p-3.5 overflow-y-auto space-y-3.5 text-xs font-sans">
+        <!-- Message: User -->
+        <div class="flex flex-col items-end">
+          <div class="max-w-[92%] bg-zinc-900 hairline rounded-2xl rounded-tr-sm p-3 text-zinc-200 leading-relaxed">
+            Requiero implementar el aislamiento de compilación usando git worktrees y snapshots para que el builder no altere el repo original.
+          </div>
+          <span class="text-[10px] text-zinc-500 mt-1 font-mono">13:30 • Sam</span>
+        </div>
+
+        <!-- Message: Architect -->
+        <div class="flex flex-col items-start">
+          <div class="max-w-[95%] bg-brand-surface hairline rounded-2xl rounded-tl-sm p-3 text-zinc-300 space-y-2 leading-relaxed">
+            <div class="flex items-center justify-between border-b border-zinc-800/80 pb-1.5 text-[11px] font-mono text-violet-300">
+              <span>Staff Architect</span>
+              <span class="text-zinc-500">SPEC_READY</span>
+            </div>
+            <p>He analizado los requerimientos. Conforme a la <strong>Ley 3 (Aislamiento)</strong>, generé una especificación con 4 criterios de aceptación verificables.</p>
+            
+            <!-- Compact Spec Card con botón para abrir Modal Detallado -->
+            <div class="mt-2 p-2.5 rounded-lg bg-black/50 hairline border-violet-500/30 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-white flex items-center space-x-1.5">
+                  <i data-lucide="file-check" class="w-3.5 h-3.5 text-violet-400"></i>
+                  <span>Spec: Aislamiento Worktree</span>
+                </span>
+                <span class="text-[10px] font-mono text-violet-400 bg-violet-950/60 px-1.5 py-0.2 rounded">#SPEC-004</span>
+              </div>
+              <p class="text-[11px] text-zinc-400">4 criterios verificables • Snapshot FS incluido • SHA-256 verificado</p>
+              <div class="flex items-center space-x-2 pt-1">
+                <button onclick="openModal('modal-spec')" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-medium transition flex items-center space-x-1">
+                  <i data-lucide="maximize-2" class="w-3 h-3"></i>
+                  <span>Ver Especificación Completa</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <span class="text-[10px] text-zinc-500 mt-1 font-mono">13:31 • Architect</span>
+        </div>
+      </div>
+
+      <!-- Bottom Chat Input (Limpio) -->
+      <div class="p-2.5 hairline-t bg-brand-surface/40">
+        <div class="flex items-center space-x-2 bg-zinc-900 hairline rounded-lg px-2.5 py-1.5 focus-within:border-zinc-700 transition">
+          <input type="text" placeholder="Escribe al arquitecto..." class="bg-transparent text-xs text-white placeholder-zinc-500 flex-1 outline-none">
+          <button class="p-1 rounded bg-violet-600 hover:bg-violet-500 text-white transition">
+            <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- --------------------------------------------------------------------- -->
+    <!-- PANEL 2: PLAN DE EJECUCIÓN (Limpio, con acordeones y tarjetas)       -->
+    <!-- --------------------------------------------------------------------- -->
+    <section id="panel-plan" class="panel-transition w-[35%] min-w-[300px] flex flex-col bg-brand-bg h-full shrink-0">
+      <!-- Panel Header -->
+      <div class="h-9 px-3.5 flex items-center justify-between hairline-b bg-brand-surface/50 text-xs">
+        <div class="flex items-center space-x-2 text-zinc-300 font-medium">
+          <i data-lucide="list-checks" class="w-3.5 h-3.5 text-indigo-400"></i>
+          <span>Plan de Ejecución</span>
+        </div>
+        <span class="text-[11px] font-mono text-zinc-400">2 de 4 pasos</span>
+      </div>
+
+      <!-- Action & Progress Bar -->
+      <div class="p-3 hairline-b bg-brand-surface/30 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-semibold text-white">IsolationPort con Worktree + Snapshot</div>
+          <div class="text-[11px] text-zinc-400 mt-0.5">Hash del repo: <span class="text-emerald-400 font-mono">Inalterado</span></div>
+        </div>
+        <button onclick="ejecutarBuild()" id="btn-build-action" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md text-xs font-medium transition shadow-sm flex items-center space-x-1.5">
+          <i data-lucide="play" class="w-3 h-3 fill-white"></i>
+          <span>Ejecutar Build</span>
+        </button>
+      </div>
+
+      <!-- Plan Steps List -->
+      <div class="flex-1 p-3.5 overflow-y-auto space-y-2 text-xs">
+        
+        <!-- Step 1 (Completed) -->
+        <div class="rounded-lg bg-zinc-950 hairline p-3 border-zinc-850 hover:border-zinc-700/80 transition">
+          <div class="flex items-center justify-between cursor-pointer" onclick="toggleAccordion('step-1-details')">
+            <div class="flex items-center space-x-2.5">
+              <input type="checkbox" checked class="rounded bg-zinc-850 border-zinc-700 text-emerald-500 focus:ring-0">
+              <span class="font-medium text-zinc-200">1. Definir Contratos Zod para IsolationPort</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 px-1.5 py-0.5 rounded">DONE</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-500"></i>
+            </div>
+          </div>
+          <!-- Expandable Step Details -->
+          <div id="step-1-details" class="hidden mt-2 pt-2 border-t border-zinc-850/80 text-[11px] text-zinc-400 space-y-1">
+            <p>Esquemas de preparación, rollback y limpieza de archivos ignorados.</p>
+            <div class="font-mono text-[10px] text-zinc-500">Modificado: packages/contracts/isolation.ts</div>
+          </div>
+        </div>
+
+        <!-- Step 2 (Active Running) -->
+        <div class="rounded-lg bg-brand-surface hairline p-3 border-indigo-500/40 shadow-sm">
+          <div class="flex items-center justify-between cursor-pointer" onclick="toggleAccordion('step-2-details')">
+            <div class="flex items-center space-x-2.5">
+              <input type="checkbox" class="rounded bg-zinc-800 border-zinc-700 text-indigo-500 focus:ring-0">
+              <span class="font-medium text-white flex items-center space-x-1.5">
+                <span>2. Adaptador Git Worktree & Snapshots</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping"></span>
+              </span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="text-[10px] font-mono text-indigo-400 bg-indigo-950/60 px-1.5 py-0.5 rounded">RUNNING</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-500"></i>
+            </div>
+          </div>
+          <!-- Step Details Default Visible for Active Step -->
+          <div id="step-2-details" class="mt-2.5 pt-2 border-t border-zinc-800/80 text-[11px] text-zinc-300 space-y-2">
+            <p class="leading-relaxed text-zinc-400">
+              Invoca <code>git worktree add</code> en <code>.epsilon/worktrees/run-842</code> y crea snapshot del árbol de trabajo excluyendo <code>node_modules</code>.
+            </p>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="px-1.5 py-0.5 bg-zinc-900 text-zinc-400 font-mono text-[10px] rounded hairline">packages/isolation/worktree.ts</span>
+              <span class="px-1.5 py-0.5 bg-zinc-900 text-zinc-400 font-mono text-[10px] rounded hairline">packages/isolation/snapshot.ts</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3 (Pending) -->
+        <div class="rounded-lg bg-zinc-950/60 hairline p-3 border-zinc-900 hover:border-zinc-800 transition opacity-80">
+          <div class="flex items-center justify-between cursor-pointer" onclick="toggleAccordion('step-3-details')">
+            <div class="flex items-center space-x-2.5">
+              <input type="checkbox" class="rounded bg-zinc-850 border-zinc-700 text-zinc-600 focus:ring-0">
+              <span class="text-zinc-400 font-medium">3. Mecanismo de Rollback Atómico</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="text-[10px] font-mono text-zinc-500">WAITING</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-600"></i>
+            </div>
+          </div>
+          <div id="step-3-details" class="hidden mt-2 pt-2 border-t border-zinc-850/80 text-[11px] text-zinc-500">
+            Reintentos ante EBUSY en Windows y restauración limpia de snapshots.
+          </div>
+        </div>
+
+        <!-- Step 4 (Pending) -->
+        <div class="rounded-lg bg-zinc-950/60 hairline p-3 border-zinc-900 hover:border-zinc-800 transition opacity-80">
+          <div class="flex items-center justify-between cursor-pointer" onclick="toggleAccordion('step-4-details')">
+            <div class="flex items-center space-x-2.5">
+              <input type="checkbox" class="rounded bg-zinc-850 border-zinc-700 text-zinc-600 focus:ring-0">
+              <span class="text-zinc-400 font-medium">4. Pruebas Automatizadas de No-Fuga</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="text-[10px] font-mono text-zinc-500">WAITING</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-600"></i>
+            </div>
+          </div>
+          <div id="step-4-details" class="hidden mt-2 pt-2 border-t border-zinc-850/80 text-[11px] text-zinc-500">
+            Verificación de integridad con fallo provocado para certificar rollback.
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Clean Plan Footer -->
+      <div class="p-2.5 hairline-t bg-brand-surface/40 flex items-center justify-between text-[11px] text-zinc-500">
+        <span>DAG: 0 dependencias circulares</span>
+        <button class="hover:text-zinc-300 transition">Editar Plan</button>
+      </div>
+    </section>
+
+    <!-- --------------------------------------------------------------------- -->
+    <!-- PANEL 3: LIVE STREAM & DIFF VIEWER (Elegante y no saturado)           -->
+    <!-- --------------------------------------------------------------------- -->
+    <section id="panel-stream" class="panel-transition flex-1 flex flex-col bg-brand-bg h-full overflow-hidden">
+      <!-- Panel Header & Filter Tabs -->
+      <div class="h-9 px-3.5 flex items-center justify-between hairline-b bg-brand-surface/50 text-xs">
+        <div class="flex items-center space-x-3">
+          <div class="flex items-center space-x-2 text-zinc-300 font-medium">
+            <i data-lucide="terminal" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>Ejecución en Vivo & Diffs</span>
+          </div>
+          <!-- Clean Pill Filters -->
+          <div class="flex items-center space-x-1 font-mono text-[10px]">
+            <button class="px-2 py-0.5 rounded bg-zinc-800 text-white font-medium">Todos</button>
+            <button class="px-2 py-0.5 rounded text-zinc-400 hover:text-white">Tools</button>
+            <button class="px-2 py-0.5 rounded text-zinc-400 hover:text-white">Diffs (+34)</button>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-2 text-[11px] font-mono text-zinc-400">
+          <span>run: #run-842</span>
+          <button onclick="openModal('modal-diff')" class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition" title="Maximizar Diff">
+            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Feed Container -->
+      <div id="stream-feed" class="flex-1 p-3.5 overflow-y-auto space-y-2.5 font-mono text-xs">
+        
+        <!-- Reasoning Accordion (Colapsado por defecto para no saturar) -->
+        <div class="rounded-lg bg-zinc-950 hairline border-violet-900/30 overflow-hidden">
+          <div class="px-3 py-2 flex items-center justify-between cursor-pointer hover:bg-zinc-900/50 transition" onclick="toggleAccordion('reasoning-box')">
+            <span class="flex items-center space-x-2 text-violet-300 font-sans font-medium text-[11px]">
+              <i data-lucide="brain" class="w-3.5 h-3.5 text-violet-400"></i>
+              <span>Razonamiento del Builder (Click para expandir)</span>
+            </span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-500"></i>
+          </div>
+          <div id="reasoning-box" class="hidden p-3 bg-black/60 border-t border-zinc-900 text-zinc-400 text-[11px] font-sans leading-relaxed">
+            Verificando aislamiento previo. Invocaré <code>git worktree add</code> en la ruta aislada y copiaré los ficheros de configuración respetando la lista de exclusiones para evitar acoplamientos con el árbol principal.
+          </div>
+        </div>
+
+        <!-- Tool Execution Item -->
+        <div class="p-2.5 rounded-lg bg-zinc-950 hairline text-zinc-300 flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span class="text-zinc-200">bash:</span>
+            <span class="text-zinc-400">git worktree add .epsilon/worktrees/run-842</span>
+          </div>
+          <span class="text-[10px] font-mono text-zinc-500">0.42s</span>
+        </div>
+
+        <!-- Clean Diff Card (Con desplegable) -->
+        <div class="rounded-lg bg-zinc-950 hairline overflow-hidden">
+          <div class="px-3 py-2 flex items-center justify-between bg-zinc-900/40 hairline-b">
+            <div class="flex items-center space-x-2 text-[11px]">
+              <i data-lucide="file-code" class="w-3.5 h-3.5 text-blue-400"></i>
+              <span class="text-zinc-200 font-medium">packages/isolation/worktree.ts</span>
+            </div>
+            <span class="text-emerald-400 font-mono text-[10px]">+34 líneas</span>
+          </div>
+          <div class="p-2.5 bg-black/80 font-mono text-[10px] space-y-0.5 overflow-x-auto text-zinc-400">
+            <div class="text-emerald-400 bg-emerald-950/20 px-1">+ export async function createWorktree(runId: string): Promise&lt;string&gt; {</div>
+            <div class="text-emerald-400 bg-emerald-950/20 px-1">+   const targetDir = path.resolve('.epsilon/worktrees', runId);</div>
+            <div class="text-emerald-400 bg-emerald-950/20 px-1">+   await execa('git', ['worktree', 'add', targetDir, '-b', `run-${runId}`]);</div>
+            <div class="text-emerald-400 bg-emerald-950/20 px-1">+   return targetDir;</div>
+            <div class="text-emerald-400 bg-emerald-950/20 px-1">+ }</div>
+          </div>
+        </div>
+
+        <!-- Live Status Indicator -->
+        <div class="flex items-center space-x-2 text-[11px] text-zinc-400 pt-2 font-sans">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-zinc-400">Paso 2 en progreso • Worktree activo y seguro</span>
+        </div>
+      </div>
+
+      <!-- Action Footer -->
+      <div class="p-2.5 hairline-t bg-brand-surface/40 flex items-center justify-between text-xs">
+        <div class="flex items-center space-x-2">
+          <span class="text-zinc-500 font-mono text-[11px]">worktree: .epsilon/worktrees/run-842</span>
+        </div>
+        <button onclick="abortRun()" class="px-2.5 py-1 rounded bg-rose-950/30 hover:bg-rose-900/40 text-rose-300 hairline border-rose-800/30 text-[11px] transition">
+          Abortar y Revertir
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- 3. STATUS BAR INFERIOR (DISCRETA Y CON ACCESO A DETALLES)                 -->
+  <!-- ========================================================================= -->
+  <footer class="h-7 bg-brand-bg hairline-t flex items-center justify-between px-4 text-[11px] font-mono text-zinc-500 shrink-0">
+    <div class="flex items-center space-x-3">
+      <span class="flex items-center space-x-1 text-zinc-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        <span>OpenCode Server (:4096)</span>
+      </span>
+      <span>•</span>
+      <span class="flex items-center space-x-1 text-zinc-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        <span>Hades QA (:8787)</span>
+      </span>
+      <span>•</span>
+      <span class="flex items-center space-x-1 text-zinc-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        <span>Postgres (:5432)</span>
+      </span>
+    </div>
+
+    <div class="flex items-center space-x-3">
+      <span class="hover:text-zinc-300 cursor-pointer" onclick="openModal('modal-models')">Configurar Modelos</span>
+      <span>•</span>
+      <span class="hover:text-zinc-300 cursor-pointer" onclick="openModal('modal-hades')">Ver Reporte Hades</span>
+    </div>
+  </footer>
+
+  <!-- ========================================================================= -->
+  <!-- 4. MODALES LIMPIOS (PARA NO SATURAR LA PANTALLA PRINCIPAL)                -->
+  <!-- ========================================================================= -->
+
+  <!-- MODAL 1: MODEL REGISTRY & HOT-SWAP (LEY 1: 100% KEYLESS) -->
+  <div id="modal-models" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 modal-backdrop">
+    <div class="w-full max-w-xl bg-brand-surface hairline rounded-xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <div>
+          <h2 class="text-sm font-semibold text-white">Registro de Modelos & Hot-Swap</h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Sin claves en Epsilon. Aplica de inmediato en el siguiente turno.</p>
+        </div>
+        <button onclick="closeModal('modal-models')" class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Role Assignment Selectors -->
+      <div class="space-y-3 text-xs">
+        <div class="flex items-center justify-between p-2.5 rounded-lg bg-zinc-950 hairline">
+          <div>
+            <div class="font-medium text-white">Architect (Entrevista y Spec)</div>
+            <div class="text-[11px] text-zinc-500">Agente: epsilon-architect</div>
+          </div>
+          <select class="bg-zinc-900 hairline rounded px-2 py-1 text-zinc-200 outline-none">
+            <option selected>OpenCode Zen (GLM-4-Air Free)</option>
+            <option>OpenCode Zen (Qwen-2.5-72B Free)</option>
+            <option>TokenRouter (DeepSeek-V3 Free)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between p-2.5 rounded-lg bg-zinc-950 hairline">
+          <div>
+            <div class="font-medium text-white">Planner (Estrategia y DAG)</div>
+            <div class="text-[11px] text-zinc-500">Agente: plan (edit: deny)</div>
+          </div>
+          <select class="bg-zinc-900 hairline rounded px-2 py-1 text-zinc-200 outline-none">
+            <option selected>OpenCode Zen (GLM-4-Air Free)</option>
+            <option>TokenRouter (GLM-5.2 Free)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between p-2.5 rounded-lg bg-zinc-950 hairline">
+          <div>
+            <div class="font-medium text-white">Builder (Mutación en Worktree)</div>
+            <div class="text-[11px] text-zinc-500">Agente: build (worktree aislado)</div>
+          </div>
+          <select onchange="updateModelSelection(this.value)" class="bg-zinc-900 hairline rounded px-2 py-1 text-emerald-400 font-medium outline-none">
+            <option selected value="Zen Free (GLM-4.5)">OpenCode Zen (GLM-4.5)</option>
+            <option value="TokenRouter (GLM-5.2)">TokenRouter (GLM-5.2 Free)</option>
+            <option value="Ollama (Qwen2.5 Local)">Ollama (Qwen2.5-Coder:7b Local)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pt-2 flex items-center justify-between border-t border-zinc-800 text-xs">
+        <span class="text-zinc-500 text-[11px]">Ley 1: No se guardan ni piden credenciales.</span>
+        <button onclick="closeModal('modal-models')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded font-medium transition">
+          Guardar y Aplicar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: REPORTE DE CALIDAD HADES QA (DESGLOSE COMPLETO) -->
+  <div id="modal-hades" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 modal-backdrop">
+    <div class="w-full max-w-2xl bg-brand-surface hairline rounded-xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <div class="flex items-center space-x-2">
+          <div class="w-2.5 h-2.5 rounded-full bg-emerald-400"></div>
+          <h2 class="text-sm font-semibold text-white">Compuerta de Calidad Independiente — SystemHades</h2>
+        </div>
+        <button onclick="closeModal('modal-hades')" class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- 4 Dimensions Score Grid -->
+      <div class="grid grid-cols-4 gap-3 text-center">
+        <div class="p-3 rounded-lg bg-zinc-950 hairline">
+          <div class="text-[11px] text-zinc-400">Total Health</div>
+          <div class="text-2xl font-bold font-mono text-emerald-400 my-1">88%</div>
+          <div class="text-[10px] text-zinc-500">Umbral: 85%</div>
+        </div>
+        <div class="p-3 rounded-lg bg-zinc-950 hairline">
+          <div class="text-[11px] text-zinc-400">Arquitectura</div>
+          <div class="text-2xl font-bold font-mono text-blue-400 my-1">92%</div>
+          <div class="text-[10px] text-zinc-500">Hexagonal OK</div>
+        </div>
+        <div class="p-3 rounded-lg bg-zinc-950 hairline">
+          <div class="text-[11px] text-zinc-400">Visual / UX</div>
+          <div class="text-2xl font-bold font-mono text-purple-400 my-1">85%</div>
+          <div class="text-[10px] text-zinc-500">Sin clipping</div>
+        </div>
+        <div class="p-3 rounded-lg bg-zinc-950 hairline">
+          <div class="text-[11px] text-zinc-400">Accesibilidad</div>
+          <div class="text-2xl font-bold font-mono text-teal-400 my-1">86%</div>
+          <div class="text-[10px] text-zinc-500">WCAG AA</div>
+        </div>
+      </div>
+
+      <!-- Findings List -->
+      <div class="space-y-2 text-xs">
+        <div class="text-zinc-400 font-semibold">Observaciones de Auditoría:</div>
+        <div class="p-2.5 rounded bg-zinc-950 hairline flex items-center justify-between">
+          <div class="space-y-0.5">
+            <div class="font-medium text-zinc-200">A11y: Ratio de contraste de borde atenuado (4.2:1)</div>
+            <div class="text-[11px] text-zinc-500">Componente FileTouchPills en hover</div>
+          </div>
+          <span class="text-[10px] font-mono px-1.5 py-0.5 bg-amber-950/60 text-amber-300 rounded">MENOR</span>
+        </div>
+      </div>
+
+      <div class="pt-2 flex items-center justify-between border-t border-zinc-800 text-xs">
+        <span class="text-zinc-500 text-[11px]">Auditado en :8787 con Playwright & Heurísticas.</span>
+        <button onclick="closeModal('modal-hades')" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-white rounded transition">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: COMMAND PALETTE (CMD+K) -->
+  <div id="modal-cmd" class="hidden fixed inset-0 z-50 flex items-start justify-center pt-24 p-4 bg-black/70 modal-backdrop">
+    <div class="w-full max-w-lg bg-brand-surface hairline rounded-xl shadow-2xl overflow-hidden">
+      <div class="p-3 hairline-b flex items-center space-x-2">
+        <i data-lucide="search" class="w-4 h-4 text-zinc-400"></i>
+        <input type="text" placeholder="Escribe un comando o busca una acción..." class="bg-transparent text-sm text-white placeholder-zinc-500 flex-1 outline-none font-sans">
+        <span class="text-[10px] font-mono text-zinc-500 px-1.5 py-0.5 bg-zinc-800 rounded">ESC</span>
+      </div>
+      <div class="p-2 space-y-1 text-xs font-sans max-h-64 overflow-y-auto">
+        <button onclick="ejecutarBuild(); closeModal('modal-cmd')" class="w-full text-left px-2.5 py-2 rounded hover:bg-zinc-800/80 flex items-center justify-between text-zinc-200">
+          <span>Implementar Plan (Build en Worktree)</span>
+          <span class="text-[10px] font-mono text-zinc-500">Acción</span>
+        </button>
+        <button onclick="closeModal('modal-cmd'); openModal('modal-models')" class="w-full text-left px-2.5 py-2 rounded hover:bg-zinc-800/80 flex items-center justify-between text-zinc-200">
+          <span>Cambiar Modelo de IA en Caliente (Hot-Swap)</span>
+          <span class="text-[10px] font-mono text-zinc-500">Config</span>
+        </button>
+        <button onclick="closeModal('modal-cmd'); openModal('modal-hades')" class="w-full text-left px-2.5 py-2 rounded hover:bg-zinc-800/80 flex items-center justify-between text-zinc-200">
+          <span>Ver Reporte de Compuerta de Calidad Hades</span>
+          <span class="text-[10px] font-mono text-zinc-500">Auditoría</span>
+        </button>
+        <button onclick="togglePanel('panel-chat'); closeModal('modal-cmd')" class="w-full text-left px-2.5 py-2 rounded hover:bg-zinc-800/80 flex items-center justify-between text-zinc-200">
+          <span>Alternar Visibilidad de Panel Chat</span>
+          <span class="text-[10px] font-mono text-zinc-500">Layout</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: ESPECIFICACIÓN COMPLETA (MODAL LIMPIO) -->
+  <div id="modal-spec" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 modal-backdrop">
+    <div class="w-full max-w-2xl bg-brand-surface hairline rounded-xl shadow-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
+        <div class="flex items-center space-x-2">
+          <i data-lucide="file-text" class="w-4 h-4 text-violet-400"></i>
+          <h2 class="text-sm font-semibold text-white">Especificación Técnica Formal #SPEC-004</h2>
+        </div>
+        <button onclick="closeModal('modal-spec')" class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="max-h-96 overflow-y-auto font-mono text-xs text-zinc-300 p-3 bg-black/70 rounded-lg hairline space-y-2 leading-relaxed">
+        <div class="text-white font-bold text-sm"># Aislamiento Dual de Build: Git Worktree + Snapshot</div>
+        <div class="text-zinc-500">// Estado: SPEC_READY • Aprobado para Planificación</div>
+        
+        <div class="pt-2 text-violet-300 font-semibold">## Criterios de Aceptación:</div>
+        <div>1. [Verificable] Crear worktree dinámico en .epsilon/worktrees/$runId</div>
+        <div>2. [Verificable] Copiar ficheros no rastreados excluyendo node_modules en .epsilon/snapshots/$runId</div>
+        <div>3. [Verificable] Hash del working tree inalterado antes y después del plan (0 mutaciones)</div>
+        <div>4. [Verificable] Rollback automático ante señal SIGINT o error de salida distinto de 0</div>
+      </div>
+
+      <div class="pt-2 flex justify-end">
+        <button onclick="closeModal('modal-spec')" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-white rounded text-xs transition">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- JAVASCRIPT: INTERACCIONES, MODALES Y CONTROL DE PANELES                   -->
+  <!-- ========================================================================= -->
+  <script>
+    // Inicializar Lucide Icons
+    lucide.createIcons();
+
+    // 1. Alternar Paneles (Toggles para despejar la pantalla)
+    function togglePanel(panelId) {
+      const panel = document.getElementById(panelId);
+      if (panel.classList.contains('hidden')) {
+        panel.classList.remove('hidden');
+      } else {
+        panel.classList.add('hidden');
+      }
+      lucide.createIcons();
+    }
+
+    // 2. Acordeones / Desplegables en Tarjetas
+    function toggleAccordion(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.toggle('hidden');
+      }
+      lucide.createIcons();
+    }
+
+    // 3. Modales
+    function openModal(id) {
+      const m = document.getElementById(id);
+      if (m) m.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (m) m.classList.add('hidden');
+    }
+
+    // Dropdowns
+    function toggleDropdown(id) {
+      const d = document.getElementById(id);
+      if (d) d.classList.toggle('hidden');
+    }
+
+    // 4. Hot-swap Model Update
+    function updateModelSelection(value) {
+      document.getElementById('top-model-label').textContent = value;
+    }
+
+    // 5. Ejecutar Build Interactivo
+    function ejecutarBuild() {
+      const btn = document.getElementById('btn-build-action');
+      btn.innerHTML = `<span class="inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></span> <span>Compilando...</span>`;
+      
+      setTimeout(() => {
+        btn.innerHTML = `<i data-lucide="check" class="w-3 h-3"></i> <span>Build Exitoso</span>`;
+        btn.classList.replace('bg-indigo-600', 'bg-emerald-600');
+        
+        // Agregar línea al feed
+        const feed = document.getElementById('stream-feed');
+        const item = document.createElement('div');
+        item.className = "p-2.5 rounded-lg bg-zinc-950 hairline text-emerald-400 flex items-center justify-between text-xs";
+        item.innerHTML = `<span>✓ Build completado en worktree aislado (.epsilon/worktrees/run-842)</span> <span class="font-mono text-[10px] text-zinc-500">exit: 0</span>`;
+        feed.appendChild(item);
+        feed.scrollTop = feed.scrollHeight;
+        
+        lucide.createIcons();
+      }, 1200);
+    }
+
+    function abortRun() {
+      alert("Rollback atómico ejecutado: Se eliminó el worktree y se restauró el snapshot íntegro.");
+    }
+
+    // Shortcuts: Cmd+K / Esc
+    window.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        openModal('modal-cmd');
+      }
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+        document.getElementById('dropdown-project')?.classList.add('hidden');
+      }
+    });
+
+    // Cerrar dropdown al hacer click fuera
+    window.addEventListener('click', (e) => {
+      if (!e.target.closest('#dropdown-project') && !e.target.closest('[onclick*="dropdown-project"]')) {
+        document.getElementById('dropdown-project')?.classList.add('hidden');
+      }
+    });
+  </script>
+</body>
+</html>
