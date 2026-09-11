@@ -17,6 +17,8 @@ import { deterministicReply } from '../architect.js';
 export function sessionRoutes(ctx: AppContext): Hono {
   const app = new Hono();
 
+  app.get('/sessions', async (c) => c.json(await ctx.repo.listSessions(c.req.query('projectId'))));
+
   app.post('/sessions', zValidator('json', CreateSessionRequestSchema), async (c) => {
     const { projectId, agent, model } = c.req.valid('json');
     const project = await ctx.repo.getProject(projectId);

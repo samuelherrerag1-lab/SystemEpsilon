@@ -383,6 +383,7 @@ export const VaultNodeTypeSchema = z.enum([
   'qa',
   'file',
   'decision',
+  'episode',
 ]);
 export type VaultNodeType = z.infer<typeof VaultNodeTypeSchema>;
 
@@ -392,6 +393,7 @@ export const VaultNodeSchema = z.object({
   label: z.string(),
   subtitle: z.string().default(''),
   tags: z.array(z.string()).default([]),
+  at: z.string().optional(),
   meta: z.record(z.string(), z.unknown()).default({}),
 });
 export type VaultNode = z.infer<typeof VaultNodeSchema>;
@@ -401,6 +403,7 @@ export const VaultEdgeSchema = z.object({
   from: z.string(),
   to: z.string(),
   label: z.string().default(''),
+  at: z.string().optional(),
 });
 export type VaultEdge = z.infer<typeof VaultEdgeSchema>;
 
@@ -410,3 +413,26 @@ export const VaultGraphSchema = z.object({
   generatedAt: z.string(),
 });
 export type VaultGraph = z.infer<typeof VaultGraphSchema>;
+
+export const VaultSearchResultSchema = z.object({
+  node: VaultNodeSchema,
+  score: z.number(),
+});
+export type VaultSearchResult = z.infer<typeof VaultSearchResultSchema>;
+
+export const VaultTimelineEntrySchema = z.object({
+  id: z.string(),
+  at: z.string(),
+  type: VaultNodeTypeSchema,
+  label: z.string(),
+  description: z.string().default(''),
+});
+export type VaultTimelineEntry = z.infer<typeof VaultTimelineEntrySchema>;
+
+export const VaultCommunitySchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  nodeIds: z.array(z.string()),
+  size: z.number(),
+});
+export type VaultCommunity = z.infer<typeof VaultCommunitySchema>;

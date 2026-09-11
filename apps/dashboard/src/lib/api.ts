@@ -40,6 +40,8 @@ export const api = {
     req<Project>('/projects', { method: 'POST', body: JSON.stringify({ name, rootPath }) }),
   createSession: (projectId: string) =>
     req<ChatSession>('/sessions', { method: 'POST', body: JSON.stringify({ projectId }) }),
+  listSessions: (projectId?: string) => req<ChatSession[]>(`/sessions${projectId ? `?projectId=${projectId}` : ''}`),
+  getSession: (sessionId: string) => req<{ session: ChatSession; messages: ChatMessage[] }>(`/sessions/${sessionId}`),
   chat: (sessionId: string, message: string) =>
     req<{ userMessage: ChatMessage; architectMessage: ChatMessage; phase: string }>(`/sessions/${sessionId}/chat`, {
       method: 'POST',
@@ -70,6 +72,18 @@ export const api = {
     req<RoleBinding>(`/roles/${role}`, { method: 'PUT', body: JSON.stringify(body) }),
   getModels: () => req<{ providers: Array<{ id: string; label: string; models: Array<{ modelId: string }> }> }>('/models'),
   getVault: (projectId?: string) => req<VaultGraph>(`/vault/graph${projectId ? `?projectId=${projectId}` : ''}`),
+  searchVault: (q: string, projectId?: string) =>
+    req<Array<{ node: VaultGraph['nodes'][number]; score: number }>>(
+      `/vault/search?q=${encodeURIComponent(q)}${projectId ? `&projectId=${projectId}` : ''}`,
+    ),
+  vaultTimeline: (projectId?: string) =>
+    req<Array<{ id: string; at: string; type: string; label: string; description: string }>>(
+      `/vault/timeline${projectId ? `?projectId=${projectId}` : ''}`,
+    ),
+  vaultCommunities: (projectId?: string) =>
+    req<Array<{ id: string; label: string; nodeIds: string[]; size: number }>>(
+      `/vault/communities${projectId ? `?projectId=${projectId}` : ''}`,
+    ),
 };
 
 export function buildStreamUrl(runId: string): string {

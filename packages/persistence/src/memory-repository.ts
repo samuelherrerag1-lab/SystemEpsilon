@@ -43,6 +43,10 @@ export class MemoryRepository implements EpsilonRepository {
   async getSession(id: string): Promise<ChatSession | null> {
     return this.sessions.get(id) ?? null;
   }
+  async listSessions(projectId?: string): Promise<ChatSession[]> {
+    const all = [...this.sessions.values()];
+    return projectId ? all.filter((s) => s.projectId === projectId) : all;
+  }
   async saveSession(session: ChatSession): Promise<ChatSession> {
     this.sessions.set(session.id, session);
     return session;

@@ -40,23 +40,22 @@ plan ─ejecuta→ run
 - **Drawer de inspección (Graphiti style):** tipo, título, subtítulo, tags y nº de enlaces.
 - Se activa desde el **conmutador de vista** de la topbar (Conductor ⇄ Vault).
 
-## 5. Roadmap (Graphiti completo)
+## 5. Graphiti completo (temporal + episodios + búsqueda + comunidades)
 
-| Nivel | Estado |
-|---|---|
-| Grafo de entidades + relaciones (este doc) | ✅ implementado |
-| Temporalidad (timestamps por nodo/edge, línea de tiempo) | ⏳ siguiente |
-| Ingesta de "episodios" (mensajes de chat, eventos) como nodos | ⏳ |
-| Búsqueda semántica sobre el grafo (embeddings) | ⏳ |
-| Búsqueda/consulta y comunidades (clustering) | ⏳ |
-| Edición de notas markdown del vault (Obsidian real) | ⏳ |
+| Capacidad | Endpoint | Estado |
+|---|---|---|
+| Grafo de entidades + relaciones | `GET /api/vault/graph` | ✅ |
+| **Episodios** (mensajes de chat como nodos temporales) | incluidos en el grafo (`type: episode`) | ✅ |
+| **Temporalidad** (`at` en nodos/aristas) | incluida en el grafo | ✅ |
+| **Búsqueda** rankeada (label/subtitle/tags/meta) | `GET /api/vault/search?q=&projectId=` | ✅ |
+| **Timeline** (eventos ordenados por tiempo) | `GET /api/vault/timeline?projectId=` | ✅ |
+| **Comunidades** (componentes conexas) | `GET /api/vault/communities?projectId=` | ✅ |
+| Búsqueda semántica con embeddings | — | ⏳ futuro (requiere modelo de embeddings local) |
+| Edición de notas markdown del vault | — | ⏳ futuro |
 
-> Alineado con la **Ley 1 (keyless)**: el grafo se deriva de la base local; no requiere servicios externos.
+> **Keyless:** todo el grafo se deriva de Postgres local; sin servicios externos.
 
-## 6. QA del Vault
-
-- Verificado con datos reales del dogfooding: 93 nodos / 122 enlaces en el proyecto demo.
-- `vite build` ✅ · `tsc` ✅.
+Verificado con datos reales del dogfooding: **120 nodos / 149 enlaces** (24 episodios), búsqueda funcional, 96 entradas de timeline y comunidades calculadas.
 
 ---
 [← Análisis de robustez](21-ANALISIS-DE-ROBUSTEZ-Y-PROPUESTAS-TECNOLOGICAS.md) · [Índice](../README.md)

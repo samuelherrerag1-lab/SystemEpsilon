@@ -1,19 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
 
-  --color-brand-black: #000000;
-  --color-brand-bg: #09090b;
-  --color-brand-surface: #111114;
-  --color-brand-elevated: #18181c;
-  --color-brand-accent: #6366f1;
-  --color-brand-accent-hover: #4f46e5;
-  --color-brand-certified: #10b981;
-  --color-brand-process: #3b82f6;
-  --color-brand-cognitive: #8b5cf6;
-  --color-brand-pending: #f59e0b;
+  --color-app-bg: #16161a;
+  --color-app-sidebar: #1c1c22;
+  --color-app-surface: #22222a;
+  --color-app-surfaceHover: #292933;
+  --color-app-card: #25252f;
+  --color-app-text: #f4f4f7;
+  --color-app-muted: #9a9aa5;
+  --color-app-subtle: #676775;
+  --color-app-accent: #4f46e5;
+  --color-app-accentSoft: #6366f1;
+  --color-app-emerald: #10b981;
+  --color-app-amber: #f59e0b;
+  --color-app-purple: #8b5cf6;
+  --color-app-cyan: #06b6d4;
+
+  --shadow-apple: 0 4px 20px -2px rgba(0, 0, 0, 0.35), 0 2px 6px -1px rgba(0, 0, 0, 0.2);
+  --shadow-apple-card: 0 6px 28px -4px rgba(0, 0, 0, 0.4);
+  --shadow-modal: 0 25px 65px -12px rgba(0, 0, 0, 0.6), 0 0 1px 1px rgba(255, 255, 255, 0.12);
 }
 
 :root {
@@ -28,47 +36,64 @@ body,
 }
 
 body {
-  background: #000000;
-  color: #e4e4e7;
+  background: #16161a;
+  color: #f4f4f7;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
 }
 *::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
 }
 *::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.25);
 }
 
-.hairline {
+.border-subtle {
   border: 1px solid rgba(255, 255, 255, 0.07);
 }
-.hairline-b {
+.border-subtle-b {
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
-.hairline-t {
+.border-subtle-t {
   border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
-.hairline-r {
+.border-subtle-r {
   border-right: 1px solid rgba(255, 255, 255, 0.07);
 }
-.hairline-l {
+.border-subtle-l {
   border-left: 1px solid rgba(255, 255, 255, 0.07);
 }
 
-.panel-transition {
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+.frosted-glass {
+  background: rgba(28, 28, 34, 0.82);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
 }
 
 .modal-backdrop {
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  background: rgba(12, 12, 16, 0.72);
+}
+
+.view-enter {
+  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

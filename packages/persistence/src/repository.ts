@@ -22,6 +22,7 @@ export interface EpsilonRepository {
 
   createSession(session: ChatSession): Promise<ChatSession>;
   getSession(id: string): Promise<ChatSession | null>;
+  listSessions(projectId?: string): Promise<ChatSession[]>;
   saveSession(session: ChatSession): Promise<ChatSession>;
 
   addMessage(message: ChatMessage): Promise<ChatMessage>;

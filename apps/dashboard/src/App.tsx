@@ -1,19 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChatMessage, ExecutionPlan, Project, QaReport, QualityGateResult, RoleBinding, StreamEvent } from '@epsilon/contracts';
+import type {
+  AgentRun,
+  ChatMessage,
+  ChatSession,
+  ExecutionPlan,
+  Project,
+  QaReport,
+  QualityGateResult,
+  RoleBinding,
+  StreamEvent,
+} from '@epsilon/contracts';
 import { api, buildStreamUrl, chatStream, type Meta } from './lib/api.js';
-import { TopBar, type AppView, type PanelKey, type Stage } from './components/TopBar.js';
-import { ArchitectChat } from './components/ArchitectChat.js';
-import { PlanViewer } from './components/PlanViewer.js';
-import { LiveExecution } from './components/LiveExecution.js';
-import { StatusBar } from './components/StatusBar.js';
+import type { AppView } from './lib/views.js';
+import { Sidebar } from './components/Sidebar.js';
+import { TopBar } from './components/TopBar.js';
+import { ConductorView } from './components/ConductorView.js';
+import { VaultView } from './components/VaultView.js';
+import { SwarmView } from './components/SwarmView.js';
+import { DiffStudioView } from './components/DiffStudioView.js';
+import { HadesLabView } from './components/HadesLabView.js';
+import { WorktreeDrawer } from './components/WorktreeDrawer.js';
 import { ModelsModal } from './components/ModelsModal.js';
-import { GateModal } from './components/GateModal.js';
 import { SpecModal } from './components/SpecModal.js';
 import { CommandPalette, type CommandAction } from './components/CommandPalette.js';
-import { QaInbox } from './components/QaInbox.js';
-import { VaultView } from './components/VaultView.js';
 
-type ModalKind = 'models' | 'gate' | 'cmd' | 'spec' | null;
+type ModalKind = 'models' | 'spec' | 'cmd' | null;
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -22,6 +33,7 @@ export default function App() {
 
   const [projectPath, setProjectPath] = useState('');
   const [project, setProject] = useState<Project | null>(null);
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [phase, setPhase] = useState('DISCOVERY');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -29,21 +41,35 @@ export default function App() {
   const [specReady, setSpecReady] = useState(false);
   const [plan, setPlan] = useState<ExecutionPlan | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
-  const [runWorktree, setRunWorktree] = useState<string | null>(null);
+  const [run, setRun] = useState<AgentRun | null>(null);
   const [events, setEvents] = useState<StreamEvent[]>([]);
   const [gate, setGate] = useState<QualityGateResult | null>(null);
   const [qaReports, setQaReports] = useState<QaReport[]>([]);
   const [roles, setRoles] = useState<RoleBinding[]>([]);
   const [modelOptions, setModelOptions] = useState<string[]>([]);
 
-  const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ chat: true, plan: true, stream: true });
   const [view, setView] = useState<AppView>('conductor');
   const [modal, setModal] = useState<ModalKind>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [worktreeOpen, setWorktreeOpen] = useState(false);
 
   const esRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
     api.meta().then(setMeta).catch(() => setMeta(null));
+  }, []);
+
+  // Atajo Ctrl/Cmd+K
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setModal('cmd');
+      }
+      if (e.key === 'Escape') setModal(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const guard = useCallback(async (fn: () => Promise<void>) => {
@@ -66,7 +92,7 @@ export default function App() {
       setEvents((prev) => [...prev, parsed]);
       if (parsed.type === 'done') {
         es.close();
-        api.getRun(id).then((r) => setRunWorktree(r.isolation.worktreePath ?? null)).catch(() => undefined);
+        api.getRun(id).then((r) => { setRun(r); setRunId(id); }).catch(() => undefined);
       }
     });
     es.onerror = () => es.close();
@@ -83,21 +109,26 @@ export default function App() {
     }
   }, []);
 
-  const loadQa = useCallback(async () => {
+  const loadSessions = useCallback(async () => {
     if (!project) return;
     try {
-      setQaReports(await api.listQa(project.id));
+      setSessions(await api.listSessions(project.id));
     } catch {
-      /* QA opcional */
+      setSessions([]);
     }
   }, [project]);
 
-  useEffect(() => {
-    void loadRoles();
-  }, [loadRoles]);
-  useEffect(() => {
-    void loadQa();
-  }, [loadQa]);
+  const loadQa = useCallback(async () => {
+    try {
+      setQaReports(await api.listQa(project?.id));
+    } catch {
+      setQaReports([]);
+    }
+  }, [project]);
+
+  useEffect(() => { void loadRoles(); }, [loadRoles]);
+  useEffect(() => { void loadSessions(); }, [loadSessions]);
+  useEffect(() => { void loadQa(); }, [loadQa]);
   useEffect(() => () => esRef.current?.close(), []);
 
   const registerProject = () =>
@@ -106,6 +137,30 @@ export default function App() {
       setProject(created);
       const session = await api.createSession(created.id);
       setSessionId(session.id);
+      setSessions(await api.listSessions(created.id));
+    });
+
+  const newSession = () =>
+    guard(async () => {
+      if (!project) return;
+      const session = await api.createSession(project.id);
+      setSessionId(session.id);
+      setMessages([]);
+      setPlan(null);
+      setSpecReady(false);
+      setPhase('DISCOVERY');
+      setSessions(await api.listSessions(project.id));
+      setView('conductor');
+    });
+
+  const selectSession = (s: ChatSession) =>
+    guard(async () => {
+      setSessionId(s.id);
+      setPhase(s.phase);
+      setView('conductor');
+      const detail = await api.getSession(s.id);
+      setMessages(detail.messages);
+      setSpecReady(detail.messages.some((m) => m.specCandidate));
     });
 
   const send = (text: string) =>
@@ -119,6 +174,7 @@ export default function App() {
           setPhase(payload.phase);
           if (payload.architectMessage.specCandidate) setSpecReady(true);
           setStreamingText('');
+          void loadSessions();
         },
       });
     });
@@ -131,11 +187,7 @@ export default function App() {
       setPlan(generated);
     });
 
-  const approve = () =>
-    guard(async () => {
-      if (!plan) return;
-      setPlan(await api.approvePlan(plan.id));
-    });
+  const approve = () => guard(async () => { if (plan) setPlan(await api.approvePlan(plan.id)); });
 
   const implement = () =>
     guard(async () => {
@@ -143,16 +195,12 @@ export default function App() {
       const { runId: newRunId } = await api.createBuild(plan.id);
       setEvents([]);
       setGate(null);
-      setRunWorktree(null);
+      setRun(null);
       setRunId(newRunId);
       subscribe(newRunId);
     });
 
-  const verify = () =>
-    guard(async () => {
-      if (!runId) return;
-      setGate(await api.verify(runId));
-    });
+  const verify = () => guard(async () => { if (runId) setGate(await api.verify(runId)); });
 
   const autoheal = () =>
     guard(async () => {
@@ -163,11 +211,7 @@ export default function App() {
       await api.autoheal(runId);
     });
 
-  const abort = () =>
-    guard(async () => {
-      if (!runId) return;
-      await api.abortRun(runId);
-    });
+  const abort = () => guard(async () => { if (runId) await api.abortRun(runId); });
 
   const approveQa = (id: string) => guard(async () => { await api.approveQa(id); await loadQa(); });
   const rejectQa = (id: string) => guard(async () => { await api.rejectQa(id); await loadQa(); });
@@ -176,7 +220,7 @@ export default function App() {
       const { runId: newRunId } = await api.executeQa(id);
       setGate(null);
       setEvents([]);
-      setRunWorktree(null);
+      setRun(null);
       setRunId(newRunId);
       subscribe(newRunId);
       await loadQa();
@@ -184,125 +228,140 @@ export default function App() {
 
   const bindRole = (role: string, modelId: string) =>
     guard(async () => {
-      const [providerId] = modelId.includes('/') ? modelId.split('/') : ['opencode'];
-      await api.setRole(role, { providerId: providerId ?? 'opencode', modelId: modelId.split('/').slice(1).join('/') });
+      const parts = modelId.split('/');
+      const providerId = parts.length > 1 ? parts[0]! : 'opencode';
+      await api.setRole(role, { providerId, modelId: parts.slice(1).join('/') });
       await loadRoles();
     });
 
-  const stage: Stage = !project || !plan ? 'interview' : !plan.approvedByUser ? 'plan' : gate ? 'gate' : 'build';
-
   const modelLabel = useMemo(() => {
     const builder = roles.find((r) => r.role === 'builder') ?? roles.find((r) => r.role === 'architect');
-    if (!builder?.modelId) return 'default OpenCode';
-    return builder.modelId.length > 22 ? `${builder.modelId.slice(0, 20)}…` : builder.modelId;
+    return builder?.modelId ? (builder.modelId.length > 20 ? `${builder.modelId.slice(0, 18)}…` : builder.modelId) : 'default OpenCode';
   }, [roles]);
 
-  const specMarkdown = useMemo(
-    () => [...messages].reverse().find((m) => m.specCandidate)?.content ?? '',
-    [messages],
+  const specMarkdown = useMemo(() => [...messages].reverse().find((m) => m.specCandidate)?.content ?? '', [messages]);
+  const specTag = useMemo(
+    () => (plan ? `#PLAN-${plan.id.slice(0, 4)}` : specReady ? '#SPEC' : '#SPEC-NUEVA'),
+    [plan, specReady],
   );
+  const sessionTitle = useMemo(() => {
+    const spec = [...messages].reverse().find((m) => m.specCandidate);
+    if (spec) return spec.content.replace(/[#*`>]/g, '').split('\n').map((l) => l.trim()).filter(Boolean)[1]?.slice(0, 40) ?? 'Especificación';
+    return sessionId ? `Sesión ${sessionId.slice(0, 8)}` : 'Nueva Misión';
+  }, [messages, sessionId]);
+
+  const stage = !project || !plan ? 'descubrimiento' : !plan.approvedByUser ? 'plan' : gate ? 'verificación' : 'build';
+  const worktree = run?.isolation.worktreePath ?? null;
 
   const actions: CommandAction[] = [
-    { label: 'Implementar Plan (Build en Worktree)', hint: 'Acción', run: () => void implement() },
-    { label: 'Verificar Build (Compuerta interna)', hint: 'QA', run: () => void verify() },
-    { label: 'Cambiar Modelo de IA en Caliente (Hot-Swap)', hint: 'Config', run: () => setModal('models') },
-    { label: 'Ver Compuerta de Calidad', hint: 'QA', run: () => setModal('gate') },
-    { label: 'Ver Especificación Técnica', hint: 'Spec', run: () => setModal('spec') },
+    { label: 'Ir a Conductor & Chat', hint: 'Vista', run: () => setView('conductor') },
+    { label: 'Ir a Obsidian Graph Vault', hint: 'Vista', run: () => setView('vault') },
+    { label: 'Ir a Swarm DAG & Tareas', hint: 'Vista', run: () => setView('swarm') },
+    { label: 'Ir a Diff Studio', hint: 'Vista', run: () => setView('diffstudio') },
+    { label: 'Ir a Hades QA Lab', hint: 'Vista', run: () => setView('hadeslab') },
+    { label: 'Ejecutar Build en Worktree', hint: 'Acción', run: () => void implement() },
+    { label: 'Verificar Build (Epsilon)', hint: 'QA', run: () => void verify() },
+    { label: 'Cambiar Modelo (Hot-Swap)', hint: 'Config', run: () => setModal('models') },
+    { label: 'Ver Especificación', hint: 'Spec', run: () => setModal('spec') },
   ];
 
   return (
-    <div className="h-screen flex flex-col select-none bg-brand-black text-zinc-200 overflow-hidden">
-      <TopBar
-        project={project}
-        projectPath={projectPath}
-        onProjectPath={setProjectPath}
-        onRegister={registerProject}
-        stage={stage}
-        modelLabel={modelLabel}
-        gateScore={gate ? gate.healthScore : null}
-        onOpenModal={(m) => setModal(m)}
-        panels={panels}
-        onTogglePanel={(p) => setPanels((prev) => ({ ...prev, [p]: !prev[p] }))}
+    <div className="h-screen flex bg-app-bg text-app-text font-sans antialiased overflow-hidden select-none">
+      <Sidebar
         view={view}
         onView={setView}
+        project={project}
+        sessions={sessions}
+        activeSessionId={sessionId}
+        onSelectSession={selectSession}
+        onNewSession={newSession}
+        modelLabel={modelLabel}
+        onOpenModels={() => setModal('models')}
+        onOpenCmd={() => setModal('cmd')}
+        hadesHealthy={Boolean(meta?.hades.healthy)}
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
       />
 
-      {error && (
-        <div className="mx-4 mt-2 rounded-lg px-3 py-2 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20">{error}</div>
-      )}
+      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+        <TopBar
+          project={project}
+          sessionTitle={sessionTitle}
+          specTag={specTag}
+          stage={stage}
+          gateScore={gate ? gate.healthScore : null}
+          onOpenVault={() => setView('vault')}
+          onOpenHades={() => setView('hadeslab')}
+          onOpenCmd={() => setModal('cmd')}
+          onToggleWorktree={() => setWorktreeOpen((v) => !v)}
+          onOpenMenu={() => setMobileOpen(true)}
+        />
 
-      {!project ? (
-        <div className="flex-1 grid place-items-center text-sm text-zinc-500">
-          Registra un proyecto (arriba a la izquierda) para comenzar.
-        </div>
-      ) : (
-        <main className="flex-1 relative overflow-hidden bg-brand-black">
-          {view === 'vault' ? (
-            <VaultView projectId={project.id} />
-          ) : (
-            <div className="flex h-full divide-x divide-zinc-800/60">
-              {panels.chat && (
-            <div className="panel-transition w-[30%] min-w-[280px] flex flex-col h-full shrink-0">
-              <ArchitectChat
+        {error && (
+          <div className="mx-4 mt-2 rounded-xl px-3 py-2 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20">{error}</div>
+        )}
+
+        {!project ? (
+          <div className="flex-1 grid place-items-center p-8">
+            <div className="w-full max-w-md space-y-3 text-center">
+              <p className="text-sm text-app-muted">Registra un proyecto para comenzar.</p>
+              <div className="flex items-center space-x-2 bg-app-card border-subtle rounded-2xl px-4 py-3">
+                <input
+                  value={projectPath}
+                  onChange={(e) => setProjectPath(e.target.value)}
+                  placeholder="Ruta del proyecto (ej: C:\Users\...\mi-app)"
+                  className="bg-transparent text-sm text-white placeholder-app-subtle flex-1 outline-none"
+                />
+                <button
+                  onClick={registerProject}
+                  disabled={busy || projectPath.trim().length === 0}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium disabled:opacity-50"
+                >
+                  Abrir
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 relative overflow-hidden">
+            {view === 'conductor' && (
+              <ConductorView
                 messages={messages}
                 streamingText={streamingText}
+                plan={plan}
                 phase={phase}
-                canRequestPlan={specReady && !plan}
+                specReady={specReady}
                 busy={busy}
                 onSend={send}
                 onRequestPlan={requestPlan}
+                onApprove={approve}
+                onImplement={implement}
                 onOpenSpec={() => setModal('spec')}
+                onGoDiff={() => setView('diffstudio')}
               />
-            </div>
-          )}
+            )}
+            {view === 'vault' && <VaultView projectId={project.id} />}
+            {view === 'swarm' && <SwarmView plan={plan} run={run} gate={gate} />}
+            {view === 'diffstudio' && <DiffStudioView run={run} events={events} worktree={worktree} />}
+            {view === 'hadeslab' && (
+              <HadesLabView
+                gate={gate}
+                qaReports={qaReports}
+                busy={busy}
+                canVerify={Boolean(runId) && run?.phase === 'completed'}
+                onReaudit={gate && !gate.passed ? autoheal : verify}
+                onApproveQa={approveQa}
+                onRejectQa={rejectQa}
+                onExecuteQa={executeQa}
+              />
+            )}
+          </div>
+        )}
+      </div>
 
-          {panels.plan && (
-            <div className="panel-transition w-[35%] min-w-[300px] flex flex-col h-full shrink-0">
-              <PlanViewer plan={plan} busy={busy} onApprove={approve} onImplement={implement} />
-            </div>
-          )}
+      <WorktreeDrawer open={worktreeOpen} onClose={() => setWorktreeOpen(false)} run={run} worktree={worktree} />
 
-          {panels.stream && (
-            <div className="panel-transition flex-1 min-w-[300px] flex flex-col h-full overflow-hidden">
-              <div className="flex-1 min-h-0">
-                <LiveExecution events={events} runId={runId} worktree={runWorktree} busy={busy} onAbort={abort} />
-              </div>
-              <div className="p-2.5 hairline-t bg-brand-surface/40 flex flex-col gap-2">
-                <button
-                  onClick={gate && !gate.passed ? autoheal : verify}
-                  disabled={busy || !runId}
-                  className="w-full py-1.5 rounded text-xs font-medium bg-zinc-900 hover:bg-zinc-800 hairline text-zinc-200 disabled:opacity-50 transition"
-                >
-                  {gate && !gate.passed ? '🔁 Auto-corregir y re-verificar' : '🛡️ Verificar Build (Epsilon)'}
-                </button>
-                <div className="max-h-56 overflow-y-auto">
-                  <QaInbox
-                    reports={qaReports}
-                    busy={busy}
-                    onApprove={approveQa}
-                    onReject={rejectQa}
-                    onExecute={executeQa}
-                    onRefresh={() => void loadQa()}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-            </div>
-          )}
-        </main>
-      )}
-
-      <StatusBar meta={meta} onOpenModels={() => setModal('models')} onOpenGate={() => setModal('gate')} />
-
-      <ModelsModal
-        open={modal === 'models'}
-        onClose={() => setModal(null)}
-        roles={roles}
-        modelOptions={modelOptions}
-        onBind={bindRole}
-      />
-      <GateModal open={modal === 'gate'} onClose={() => setModal(null)} gate={gate} />
+      <ModelsModal open={modal === 'models'} onClose={() => setModal(null)} roles={roles} modelOptions={modelOptions} onBind={bindRole} />
       <SpecModal open={modal === 'spec'} onClose={() => setModal(null)} markdown={specMarkdown} />
       <CommandPalette open={modal === 'cmd'} onClose={() => setModal(null)} actions={actions} />
     </div>

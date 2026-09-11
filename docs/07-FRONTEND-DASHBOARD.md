@@ -3,44 +3,43 @@
 ## 1. Stack y base
 
 React 19 · Vite 7 · Tailwind 4 · `lucide-react` · `react-markdown` · `zod`.
-**Referencia de diseño:** `Mockup.html` (en la raíz del repo) — topbar con *stage tracker*, 3 paneles colapsables, modales y barra de estado. Los tokens viven en `apps/dashboard/src/index.css` (`@theme`).
+**Referencia de diseño:** `Mockup-2.html` (raíz del repo) — sidebar + 5 vistas. Tokens en `apps/dashboard/src/index.css` (`@theme app-*`, paleta titanio `#16161a`).
 
-## 2. Layout
+## 2. Layout (shell Mockup-2)
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│  TOPBAR: ε · proyecto · [Entrevista→Plan→Build→Verificación] · QA · modelo · ⌘K · paneles │
-├───────────────────────┬────────────────────────┬─────────────────────────────┤
-│  1. ARQUITECTO (30%)  │  2. PLAN (35%)         │  3. EJECUCIÓN EN VIVO (flex) │
-│  chat streaming +     │  steps + DAG +         │  razonamiento, tools, diffs, │
-│  spec card            │  Aprobar/Ejecutar      │  filtros, abortar            │
-├───────────────────────┴────────────────────────┴─────────────────────────────┤
-│  STATUS BAR: OpenCode · Hades QA · Postgres                                  │
-└──────────────────────────────────────────────────────────────────────────────┘
-  Modales: Modelos/Hot-swap · Compuerta · Spec · Paleta de comandos (⌘K)
+┌───────────────┬──────────────────────────────────────────────────────────┐
+│  SIDEBAR      │  TOPBAR: breadcrumbs · Vault · Hades % · ⌘K · worktrees   │
+│  ε marca      ├──────────────────────────────────────────────────────────┤
+│  Nueva sesión │   VISTA ACTIVA                                            │
+│  Nav (5):     │   1. Conductor & Chat (mensajes + plan vivo)              │
+│   Conductor   │   2. Obsidian Graph Vault (canvas + search + timeline)    │
+│   Vault       │   3. Swarm DAG & Tareas                                   │
+│   Swarm       │   4. Diff Studio                                          │
+│   Diff Studio │   5. Hades QA Lab                                         │
+│   Hades Lab   │                                                           │
+│  Historial    │                                                           │
+│  Modelo/estado│                                                           │
+└───────────────┴──────────────────────────────────────────────────────────┘
+  Overlays: Worktree drawer · Modales (modelos, spec) · Paleta de comandos
 ```
-
-Paneles **colapsables** (toggles en la topbar). Progressive disclosure: el detalle pesado va en modales.
 
 ## 3. Componentes (implementados)
 
 ```
 components/
-├── TopBar.tsx            # marca, proyecto, stage tracker, modelo, toggles de panel
-├── ArchitectChat.tsx     # chat streaming + spec card ("Ver Especificación")
-├── PlanViewer.tsx        # steps colapsables + DAG + Aprobar/Ejecutar Build
-├── LiveExecution.tsx     # SSE: razonamiento, tools, diffs, filtros, abortar
-├── QualityGatePanel.tsx  # verificación interna
-├── QaInbox.tsx           # QA entrante (Hades): revisar/aprobar/rechazar/ejecutar
+├── Sidebar.tsx           # nav 5 vistas + historial de sesiones + modelo + estado
+├── TopBar.tsx            # breadcrumbs + quick links + ⌘K + worktrees
+├── ConductorView.tsx     # chat + artefacto de plan vivo + input
+├── VaultView.tsx         # grafo (fuerzas), búsqueda, timeline, comunidades
+├── SwarmView.tsx         # DAG/tareas (spec → Kahn → workers → gate)
+├── DiffStudioView.tsx    # archivos modificados + diff
+├── HadesLabView.tsx      # compuerta (4 dimensiones) + QA entrante
+├── WorktreeDrawer.tsx    # worktrees activos
 ├── ModelsModal.tsx       # registro de modelos y hot-swap (keyless)
-├── GateModal.tsx         # desglose de compuerta (score + dimensiones + hallazgos)
 ├── SpecModal.tsx         # especificación completa
-├── CommandPalette.tsx    # ⌘K / Ctrl+K de acciones
-├── VaultView.tsx         # grafo de conocimiento (Obsidian/Graphiti) en canvas
-└── StatusBar.tsx         # OpenCode · Hades · Postgres
+└── CommandPalette.tsx    # ⌘K / Ctrl+K de acciones y navegación
 ```
-
-Además, la topbar conmuta entre **Conductor** (3 paneles) y **Vault** (grafo). Ver [22 — Vault & Graphiti](22-VAULT-Y-GRAPHITI.md).
 
 ## 4. Gestión de estado
 

@@ -62,6 +62,20 @@ export class PostgresRepository implements EpsilonRepository {
       ? { id: row.id, projectId: row.projectId, phase: row.phase as ChatSession['phase'], agent: row.agent, model: row.model ?? undefined, createdAt: iso(row.createdAt), updatedAt: iso(row.updatedAt) }
       : null;
   }
+  async listSessions(projectId?: string): Promise<ChatSession[]> {
+    const rows = projectId
+      ? await this.db.select().from(s.chatSessions).where(eq(s.chatSessions.projectId, projectId))
+      : await this.db.select().from(s.chatSessions);
+    return rows.map((row) => ({
+      id: row.id,
+      projectId: row.projectId,
+      phase: row.phase as ChatSession['phase'],
+      agent: row.agent,
+      model: row.model ?? undefined,
+      createdAt: iso(row.createdAt),
+      updatedAt: iso(row.updatedAt),
+    }));
+  }
   async saveSession(session: ChatSession): Promise<ChatSession> {
     await this.db
       .update(s.chatSessions)
