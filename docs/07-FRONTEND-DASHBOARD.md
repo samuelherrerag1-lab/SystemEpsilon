@@ -3,59 +3,40 @@
 ## 1. Stack y base
 
 React 19 · Vite 7 · Tailwind 4 · `lucide-react` · `react-markdown` · `zod`.
-Se parte de `SystemHades/apps/dashboard` (probado) y se adapta a los tokens de Epsilon.
+**Referencia de diseño:** `Mockup.html` (en la raíz del repo) — topbar con *stage tracker*, 3 paneles colapsables, modales y barra de estado. Los tokens viven en `apps/dashboard/src/index.css` (`@theme`).
 
-## 2. Layout de 3 paneles
+## 2. Layout
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│  Barra superior: proyecto · fase · estado OpenCode · persistencia · [☰ colapsar]  │
+│  TOPBAR: ε · proyecto · [Entrevista→Plan→Build→Verificación] · QA · modelo · ⌘K · paneles │
 ├───────────────────────┬────────────────────────┬─────────────────────────────┤
-│  1. ARCHITECT CHAT    │  2. PLAN VIEWER        │  3. LIVE EXECUTION          │
-│  (28%)                │  (36%)                 │  (36%)                      │
-│                       │                        │                             │
-│  Hilo de conversación │  Tarjetas por fase     │  Stream: 💭🔧📝▶️⏹️⚠️        │
-│  Indicador de fase    │  Checkboxes            │  Árbol de razonamiento      │
-│  Spec renderizada     │  Edición inline        │  Lista de archivos/diffs    │
-│  CTA: Solicitar Plan  │  CTA: Implementar      │  QA Gate + SwarmTree        │
+│  1. ARQUITECTO (30%)  │  2. PLAN (35%)         │  3. EJECUCIÓN EN VIVO (flex) │
+│  chat streaming +     │  steps + DAG +         │  razonamiento, tools, diffs, │
+│  spec card            │  Aprobar/Ejecutar      │  filtros, abortar            │
 ├───────────────────────┴────────────────────────┴─────────────────────────────┤
-│  BARRA INFERIOR: dependencias (opencode) · umbral · [🛡️ Verificar Build] · [📥 QA]  │
+│  STATUS BAR: OpenCode · Hades QA · Postgres                                  │
 └──────────────────────────────────────────────────────────────────────────────┘
+  Modales: Modelos/Hot-swap · Compuerta · Spec · Paleta de comandos (⌘K)
 ```
 
-En móvil: tabs de panel completo. En tablet: chat + plan (ejecución debajo).
+Paneles **colapsables** (toggles en la topbar). Progressive disclosure: el detalle pesado va en modales.
 
-## 3. Componentes
+## 3. Componentes (implementados)
 
 ```
 components/
-├── layout/
-│   ├── TopBar.tsx
-│   ├── StatusBar.tsx            # dependencias + umbral
-│   └── PanelLayout.tsx          # grid responsivo + colapso
-├── architect/
-│   ├── ArchitectChat.tsx
-│   ├── MessageBubble.tsx
-│   ├── PhaseIndicator.tsx       # DISCOVERY | SPEC_READY | EXECUTION
-│   └── SpecCard.tsx             # render del bloque ```spec```
-├── plan/
-│   ├── PlanViewer.tsx
-│   ├── PlanStepCard.tsx         # colapsable + checkbox + edición
-│   └── FileTouchPills.tsx
-├── execution/
-│   ├── LiveExecution.tsx        # consume SSE
-│   ├── EventLine.tsx            # estilo por tipo de evento
-│   ├── DiffViewer.tsx
-│   ├── ReasoningTree.tsx
-│   └── ModifiedFiles.tsx
-├── gate/
-│   ├── QualityGatePanel.tsx     # verificación interna de Epsilon
-│   ├── QaInbox.tsx              # QA entrante (Hades) para revisar/aprobar
-│   └── FindingList.tsx
-└── common/
-    ├── ErrorBoundary.tsx
-    ├── Skeleton.tsx
-    └── StatusBadge.tsx
+├── TopBar.tsx            # marca, proyecto, stage tracker, modelo, toggles de panel
+├── ArchitectChat.tsx     # chat streaming + spec card ("Ver Especificación")
+├── PlanViewer.tsx        # steps colapsables + DAG + Aprobar/Ejecutar Build
+├── LiveExecution.tsx     # SSE: razonamiento, tools, diffs, filtros, abortar
+├── QualityGatePanel.tsx  # verificación interna
+├── QaInbox.tsx           # QA entrante (Hades): revisar/aprobar/rechazar/ejecutar
+├── ModelsModal.tsx       # registro de modelos y hot-swap (keyless)
+├── GateModal.tsx         # desglose de compuerta (score + dimensiones + hallazgos)
+├── SpecModal.tsx         # especificación completa
+├── CommandPalette.tsx    # ⌘K / Ctrl+K de acciones
+└── StatusBar.tsx         # OpenCode · Hades · Postgres
 ```
 
 ## 4. Gestión de estado
@@ -80,15 +61,17 @@ es.onerror = () => scheduleReconnect();   // backoff 1s→15s, mantiene lastSeq
 | Token | Valor | Uso |
 |---|---|---|
 | Base | `#000000` | fondo raíz |
-| Superficie | `#0B0B0D` / `#131316` | paneles/tarjetas |
-| Hairline | `rgba(255,255,255,0.06)` | único borde |
-| Texto / atenuado | `#F5F5F7` / `#8B96A5` | jerarquía |
-| Activo / certificado | `#34D399` | plan listo / gate passed |
-| Proceso | `#60A5FA` / `#94A3B8` | plan/build en curso |
-| Pendiente | `#FBBF24` | esperando aprobación |
-| Fallo | `#F87171` | error / no certificado |
+| `brand-bg` | `#09090b` | paneles |
+| `brand-surface` | `#111114` / `#18181c` | tarjetas |
+| Hairline | `rgba(255,255,255,0.07)` | único borde |
+| Texto / atenuado | `#e4e4e7` / `#71717a` | jerarquía (zinc) |
+| Activo / certificado | `#10b981` | plan listo / gate passed |
+| Proceso | `#3b82f6` / `#6366f1` (accent) | plan/build en curso |
+| Cognitivo | `#8b5cf6` | arquitecto/razonamiento |
+| Pendiente | `#f59e0b` | esperando aprobación |
+| Fallo | `#f87171` | error / no aprobado |
 
-Radio 8–10px (pills 999px). Sin sombras decorativas, glassmorphism, neón ni gradientes. `font-mono tabular-nums` en scores, tiempos y tokens.
+Tipografía: **Inter** (texto) · **JetBrains Mono** (datos). Radios 6–12px. Sin sombras decorativas, glassmorphism, neón ni gradientes (salvo el logo ε).
 
 ## 7. Accesibilidad (basada en hallazgos reales de Hades)
 

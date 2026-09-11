@@ -6,6 +6,7 @@ import type {
   Project,
   QaReport,
   QualityGateResult,
+  RoleBinding,
   StreamEvent,
 } from '@epsilon/contracts';
 
@@ -27,6 +28,7 @@ export interface Meta {
   contractsVersion: string;
   keyless: boolean;
   transport: string;
+  persistence: string;
   hades: { url: string; healthy: boolean };
   quality: { threshold: number; maxAttempts: number };
 }
@@ -51,6 +53,7 @@ export const api = {
   createBuild: (planId: string) =>
     req<{ runId: string; streamUrl: string }>('/builds', { method: 'POST', body: JSON.stringify({ planId }) }),
   getRun: (runId: string) => req<AgentRun>(`/builds/${runId}`),
+  abortRun: (runId: string) => req<{ aborted: boolean }>(`/builds/${runId}/abort`, { method: 'POST', body: '{}' }),
   verify: (runId: string) => req<QualityGateResult>(`/builds/${runId}/verify`, { method: 'POST', body: '{}' }),
   autoheal: (runId: string) =>
     req<{ status: string; runId: string }>(`/builds/${runId}/autoheal`, { method: 'POST', body: '{}' }),
@@ -61,6 +64,10 @@ export const api = {
   rejectQa: (id: string) => req<QaReport>(`/qa/reports/${id}/reject`, { method: 'POST', body: '{}' }),
   executeQa: (id: string) =>
     req<{ runId: string; streamUrl: string }>(`/qa/reports/${id}/execute`, { method: 'POST', body: '{}' }),
+  getRoles: () => req<RoleBinding[]>('/roles'),
+  setRole: (role: string, body: { providerId: string; modelId: string; agent?: string }) =>
+    req<RoleBinding>(`/roles/${role}`, { method: 'PUT', body: JSON.stringify(body) }),
+  getModels: () => req<{ providers: Array<{ id: string; label: string; models: Array<{ modelId: string }> }> }>('/models'),
 };
 
 export function buildStreamUrl(runId: string): string {

@@ -11,7 +11,7 @@
 | **Nombre** | SystemEpsilon |
 | **Codename** | `epsilon` |
 | **Repositorio** | https://github.com/samuelherrerag1-lab/SystemEpsilon (privado) |
-| **Estado** | Planeación arquitectónica (sin código) |
+| **Estado** | F1–F6 implementados; UI alineada al `Mockup.html` |
 | **Regla suprema** | [CONSTITUCIÓN](docs/CONSTITUCION.md): gratuita, keyless, sin monolitos, planos separados |
 
 ---

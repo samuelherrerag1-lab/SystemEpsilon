@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { FolderPlus, LoaderCircle } from 'lucide-react';
-import type { ChatMessage, ExecutionPlan, Project, QaReport, QualityGateResult, StreamEvent } from '@epsilon/contracts';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ChatMessage, ExecutionPlan, Project, QaReport, QualityGateResult, RoleBinding, StreamEvent } from '@epsilon/contracts';
 import { api, buildStreamUrl, chatStream, type Meta } from './lib/api.js';
-import { StatusBar } from './components/StatusBar.js';
+import { TopBar, type PanelKey, type Stage } from './components/TopBar.js';
 import { ArchitectChat } from './components/ArchitectChat.js';
 import { PlanViewer } from './components/PlanViewer.js';
 import { LiveExecution } from './components/LiveExecution.js';
-import { QualityGatePanel } from './components/QualityGatePanel.js';
+import { StatusBar } from './components/StatusBar.js';
+import { ModelsModal } from './components/ModelsModal.js';
+import { GateModal } from './components/GateModal.js';
+import { SpecModal } from './components/SpecModal.js';
+import { CommandPalette, type CommandAction } from './components/CommandPalette.js';
 import { QaInbox } from './components/QaInbox.js';
+
+type ModalKind = 'models' | 'gate' | 'cmd' | 'spec' | null;
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -23,9 +28,16 @@ export default function App() {
   const [specReady, setSpecReady] = useState(false);
   const [plan, setPlan] = useState<ExecutionPlan | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
+  const [runWorktree, setRunWorktree] = useState<string | null>(null);
   const [events, setEvents] = useState<StreamEvent[]>([]);
   const [gate, setGate] = useState<QualityGateResult | null>(null);
   const [qaReports, setQaReports] = useState<QaReport[]>([]);
+  const [roles, setRoles] = useState<RoleBinding[]>([]);
+  const [modelOptions, setModelOptions] = useState<string[]>([]);
+
+  const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ chat: true, plan: true, stream: true });
+  const [modal, setModal] = useState<ModalKind>(null);
+
   const esRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
@@ -43,6 +55,48 @@ export default function App() {
       setBusy(false);
     }
   }, []);
+
+  const subscribe = useCallback((id: string) => {
+    esRef.current?.close();
+    const es = new EventSource(buildStreamUrl(id));
+    es.addEventListener('stream', (evt) => {
+      const parsed = JSON.parse((evt as MessageEvent).data) as StreamEvent;
+      setEvents((prev) => [...prev, parsed]);
+      if (parsed.type === 'done') {
+        es.close();
+        api.getRun(id).then((r) => setRunWorktree(r.isolation.worktreePath ?? null)).catch(() => undefined);
+      }
+    });
+    es.onerror = () => es.close();
+    esRef.current = es;
+  }, []);
+
+  const loadRoles = useCallback(async () => {
+    try {
+      const [r, m] = await Promise.all([api.getRoles(), api.getModels().catch(() => ({ providers: [] }))]);
+      setRoles(r);
+      setModelOptions(m.providers.flatMap((p) => p.models.map((mm) => `${p.id}/${mm.modelId}`)));
+    } catch {
+      setRoles([]);
+    }
+  }, []);
+
+  const loadQa = useCallback(async () => {
+    if (!project) return;
+    try {
+      setQaReports(await api.listQa(project.id));
+    } catch {
+      /* QA opcional */
+    }
+  }, [project]);
+
+  useEffect(() => {
+    void loadRoles();
+  }, [loadRoles]);
+  useEffect(() => {
+    void loadQa();
+  }, [loadQa]);
+  useEffect(() => () => esRef.current?.close(), []);
 
   const registerProject = () =>
     guard(async () => {
@@ -87,60 +141,12 @@ export default function App() {
       const { runId: newRunId } = await api.createBuild(plan.id);
       setEvents([]);
       setGate(null);
+      setRunWorktree(null);
       setRunId(newRunId);
       subscribe(newRunId);
     });
 
-  const subscribe = useCallback((id: string) => {
-    esRef.current?.close();
-    const es = new EventSource(buildStreamUrl(id));
-    es.addEventListener('stream', (evt) => {
-      const parsed = JSON.parse((evt as MessageEvent).data) as StreamEvent;
-      setEvents((prev) => [...prev, parsed]);
-      if (parsed.type === 'done') es.close();
-    });
-    es.onerror = () => es.close();
-    esRef.current = es;
-  }, []);
-
-  useEffect(() => () => esRef.current?.close(), []);
-
-  const loadQa = useCallback(async () => {
-    if (!project) return;
-    try {
-      setQaReports(await api.listQa(project.id));
-    } catch {
-      // QA entrante es opcional; si falla, no bloquea
-    }
-  }, [project]);
-
-  useEffect(() => {
-    void loadQa();
-  }, [loadQa]);
-
-  const approveQa = (id: string) =>
-    guard(async () => {
-      await api.approveQa(id);
-      await loadQa();
-    });
-
-  const rejectQa = (id: string) =>
-    guard(async () => {
-      await api.rejectQa(id);
-      await loadQa();
-    });
-
-  const executeQa = (id: string) =>
-    guard(async () => {
-      const { runId: newRunId } = await api.executeQa(id);
-      setGate(null);
-      setEvents([]);
-      setRunId(newRunId);
-      subscribe(newRunId);
-      await loadQa();
-    });
-
-  const certify = () =>
+  const verify = () =>
     guard(async () => {
       if (!runId) return;
       setGate(await api.verify(runId));
@@ -155,48 +161,80 @@ export default function App() {
       await api.autoheal(runId);
     });
 
+  const abort = () =>
+    guard(async () => {
+      if (!runId) return;
+      await api.abortRun(runId);
+    });
+
+  const approveQa = (id: string) => guard(async () => { await api.approveQa(id); await loadQa(); });
+  const rejectQa = (id: string) => guard(async () => { await api.rejectQa(id); await loadQa(); });
+  const executeQa = (id: string) =>
+    guard(async () => {
+      const { runId: newRunId } = await api.executeQa(id);
+      setGate(null);
+      setEvents([]);
+      setRunWorktree(null);
+      setRunId(newRunId);
+      subscribe(newRunId);
+      await loadQa();
+    });
+
+  const bindRole = (role: string, modelId: string) =>
+    guard(async () => {
+      const [providerId] = modelId.includes('/') ? modelId.split('/') : ['opencode'];
+      await api.setRole(role, { providerId: providerId ?? 'opencode', modelId: modelId.split('/').slice(1).join('/') });
+      await loadRoles();
+    });
+
+  const stage: Stage = !project || !plan ? 'interview' : !plan.approvedByUser ? 'plan' : gate ? 'gate' : 'build';
+
+  const modelLabel = useMemo(() => {
+    const builder = roles.find((r) => r.role === 'builder') ?? roles.find((r) => r.role === 'architect');
+    if (!builder?.modelId) return 'default OpenCode';
+    return builder.modelId.length > 22 ? `${builder.modelId.slice(0, 20)}…` : builder.modelId;
+  }, [roles]);
+
+  const specMarkdown = useMemo(
+    () => [...messages].reverse().find((m) => m.specCandidate)?.content ?? '',
+    [messages],
+  );
+
+  const actions: CommandAction[] = [
+    { label: 'Implementar Plan (Build en Worktree)', hint: 'Acción', run: () => void implement() },
+    { label: 'Verificar Build (Compuerta interna)', hint: 'QA', run: () => void verify() },
+    { label: 'Cambiar Modelo de IA en Caliente (Hot-Swap)', hint: 'Config', run: () => setModal('models') },
+    { label: 'Ver Compuerta de Calidad', hint: 'QA', run: () => setModal('gate') },
+    { label: 'Ver Especificación Técnica', hint: 'Spec', run: () => setModal('spec') },
+  ];
+
   return (
-    <div className="flex flex-col h-full min-h-0">
-      <header className="flex items-center gap-3 px-4 py-3 border-b hairline">
-        <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/30 grid place-items-center">
-          <span className="text-sky-300 text-xs font-bold">ε</span>
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-base font-semibold tracking-tight">SystemEpsilon</h1>
-          <p className="text-[11px] text-slate-400">Consola de Dirección de Software · keyless</p>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <input
-            value={projectPath}
-            onChange={(e) => setProjectPath(e.target.value)}
-            placeholder="Ruta del proyecto…"
-            className="w-72 bg-transparent border hairline rounded-lg px-3 py-1.5 text-xs outline-none focus:border-sky-400/40"
-          />
-          <button
-            onClick={registerProject}
-            disabled={busy || projectPath.trim().length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs surface-2 border hairline hover:border-sky-400/40 disabled:opacity-50"
-          >
-            <FolderPlus className="w-3.5 h-3.5" /> Registrar
-          </button>
-          {busy && <LoaderCircle className="w-4 h-4 animate-spin text-slate-400" />}
-        </div>
-      </header>
+    <div className="h-screen flex flex-col select-none bg-brand-black text-zinc-200 overflow-hidden">
+      <TopBar
+        project={project}
+        projectPath={projectPath}
+        onProjectPath={setProjectPath}
+        onRegister={registerProject}
+        stage={stage}
+        modelLabel={modelLabel}
+        gateScore={gate ? gate.healthScore : null}
+        onOpenModal={(m) => setModal(m)}
+        panels={panels}
+        onTogglePanel={(p) => setPanels((prev) => ({ ...prev, [p]: !prev[p] }))}
+      />
 
       {error && (
-        <div className="mx-4 mt-3 rounded-lg px-3 py-2 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20">
-          {error}
-        </div>
+        <div className="mx-4 mt-2 rounded-lg px-3 py-2 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20">{error}</div>
       )}
 
       {!project ? (
-        <div className="flex-1 grid place-items-center text-sm text-slate-500 min-h-0">
-          Registra un proyecto para comenzar.
+        <div className="flex-1 grid place-items-center text-sm text-zinc-500">
+          Registra un proyecto (arriba a la izquierda) para comenzar.
         </div>
       ) : (
-        <main className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 p-3 overflow-hidden">
-          <div className="min-h-0 flex flex-col gap-3">
-            <div className="flex-1 min-h-0">
+        <main className="flex-1 relative flex overflow-hidden divide-x divide-zinc-800/60 bg-brand-black">
+          {panels.chat && (
+            <div className="panel-transition w-[30%] min-w-[280px] flex flex-col h-full shrink-0">
               <ArchitectChat
                 messages={messages}
                 streamingText={streamingText}
@@ -205,39 +243,58 @@ export default function App() {
                 busy={busy}
                 onSend={send}
                 onRequestPlan={requestPlan}
+                onOpenSpec={() => setModal('spec')}
               />
             </div>
-          </div>
-          <div className="min-h-0 flex flex-col gap-3">
-            <div className="flex-1 min-h-0">
+          )}
+
+          {panels.plan && (
+            <div className="panel-transition w-[35%] min-w-[300px] flex flex-col h-full shrink-0">
               <PlanViewer plan={plan} busy={busy} onApprove={approve} onImplement={implement} />
             </div>
-          </div>
-          <div className="min-h-0 flex flex-col gap-3">
-            <div className="flex-1 min-h-0">
-              <LiveExecution events={events} runId={runId} />
+          )}
+
+          {panels.stream && (
+            <div className="panel-transition flex-1 min-w-[300px] flex flex-col h-full overflow-hidden">
+              <div className="flex-1 min-h-0">
+                <LiveExecution events={events} runId={runId} worktree={runWorktree} busy={busy} onAbort={abort} />
+              </div>
+              <div className="p-2.5 hairline-t bg-brand-surface/40 flex flex-col gap-2">
+                <button
+                  onClick={gate && !gate.passed ? autoheal : verify}
+                  disabled={busy || !runId}
+                  className="w-full py-1.5 rounded text-xs font-medium bg-zinc-900 hover:bg-zinc-800 hairline text-zinc-200 disabled:opacity-50 transition"
+                >
+                  {gate && !gate.passed ? '🔁 Auto-corregir y re-verificar' : '🛡️ Verificar Build (Epsilon)'}
+                </button>
+                <div className="max-h-56 overflow-y-auto">
+                  <QaInbox
+                    reports={qaReports}
+                    busy={busy}
+                    onApprove={approveQa}
+                    onReject={rejectQa}
+                    onExecute={executeQa}
+                    onRefresh={() => void loadQa()}
+                  />
+                </div>
+              </div>
             </div>
-            <QualityGatePanel
-              gate={gate}
-              threshold={meta?.quality.threshold ?? 85}
-              busy={busy}
-              canCertify={Boolean(runId) && events.some((e) => e.type === 'done')}
-              onCertify={certify}
-              onAutoheal={autoheal}
-            />
-            <QaInbox
-              reports={qaReports}
-              busy={busy}
-              onApprove={approveQa}
-              onReject={rejectQa}
-              onExecute={executeQa}
-              onRefresh={() => void loadQa()}
-            />
-          </div>
+          )}
         </main>
       )}
 
-      <StatusBar meta={meta} error={null} />
+      <StatusBar meta={meta} onOpenModels={() => setModal('models')} onOpenGate={() => setModal('gate')} />
+
+      <ModelsModal
+        open={modal === 'models'}
+        onClose={() => setModal(null)}
+        roles={roles}
+        modelOptions={modelOptions}
+        onBind={bindRole}
+      />
+      <GateModal open={modal === 'gate'} onClose={() => setModal(null)} gate={gate} />
+      <SpecModal open={modal === 'spec'} onClose={() => setModal(null)} markdown={specMarkdown} />
+      <CommandPalette open={modal === 'cmd'} onClose={() => setModal(null)} actions={actions} />
     </div>
   );
 }

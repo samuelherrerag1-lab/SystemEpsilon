@@ -2,26 +2,36 @@ import type { Meta } from '../lib/api.js';
 
 interface Props {
   meta: Meta | null;
-  error: string | null;
+  onOpenModels: () => void;
+  onOpenGate: () => void;
 }
 
-export function StatusBar({ meta, error }: Props) {
+function Dot({ ok }: { ok: boolean }) {
+  return <span className={`w-1.5 h-1.5 rounded-full ${ok ? 'bg-emerald-500' : 'bg-amber-500'}`} />;
+}
+
+export function StatusBar({ meta, onOpenModels, onOpenGate }: Props) {
+  const postgres = meta?.persistence === 'postgres';
   return (
-    <footer className="flex items-center gap-4 px-4 py-2 text-[11px] text-slate-400 border-t hairline surface">
-      <span className={meta ? 'text-emerald-400' : 'text-slate-500'}>
-        ● {meta ? 'API conectada' : 'API sin conexión'}
-      </span>
-      {meta && (
-        <>
-          <span>OpenCode: {meta.transport}</span>
-          <span className={meta.hades.healthy ? 'text-emerald-400' : 'text-amber-400'}>
-            Hades: {meta.hades.healthy ? 'online' : 'offline'}
-          </span>
-          <span>Umbral: {meta.quality.threshold}</span>
-          <span className="ml-auto">keyless ✓ · contratos v{meta.contractsVersion}</span>
-        </>
-      )}
-      {error && <span className="ml-auto text-rose-400">{error}</span>}
+    <footer className="h-7 bg-brand-bg hairline-t flex items-center justify-between px-4 text-[11px] font-mono text-zinc-500 shrink-0">
+      <div className="flex items-center space-x-3">
+        <span className="flex items-center space-x-1">
+          <Dot ok={Boolean(meta)} /> <span>{meta ? `OpenCode (${meta.transport})` : 'API offline'}</span>
+        </span>
+        <span>•</span>
+        <span className="flex items-center space-x-1">
+          <Dot ok={Boolean(meta?.hades.healthy)} /> <span>Hades QA (:8787)</span>
+        </span>
+        <span>•</span>
+        <span className="flex items-center space-x-1">
+          <Dot ok={postgres} /> <span>Postgres {postgres ? '(:5432)' : '(memoria)'}</span>
+        </span>
+      </div>
+      <div className="flex items-center space-x-3">
+        <span className="hover:text-zinc-300 cursor-pointer" onClick={onOpenModels}>Configurar Modelos</span>
+        <span>•</span>
+        <span className="hover:text-zinc-300 cursor-pointer" onClick={onOpenGate}>Ver Compuerta</span>
+      </div>
     </footer>
   );
 }
