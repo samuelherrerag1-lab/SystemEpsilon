@@ -1,8 +1,9 @@
-import { FolderGit2, ChevronDown, ChevronRight, FolderPlus, ShieldCheck, Search, MessageSquare, ListChecks, Terminal } from 'lucide-react';
+import { FolderGit2, ChevronDown, ChevronRight, FolderPlus, ShieldCheck, Search, MessageSquare, ListChecks, Terminal, LayoutDashboard, Share2 } from 'lucide-react';
 import type { Project } from '@epsilon/contracts';
 
 export type Stage = 'interview' | 'plan' | 'build' | 'gate';
 export type PanelKey = 'chat' | 'plan' | 'stream';
+export type AppView = 'conductor' | 'vault';
 
 interface Props {
   project: Project | null;
@@ -15,6 +16,8 @@ interface Props {
   onOpenModal: (m: 'models' | 'gate' | 'cmd' | 'spec') => void;
   panels: Record<PanelKey, boolean>;
   onTogglePanel: (p: PanelKey) => void;
+  view: AppView;
+  onView: (v: AppView) => void;
 }
 
 const STAGES: Array<{ id: Stage; label: string }> = [
@@ -26,7 +29,7 @@ const STAGES: Array<{ id: Stage; label: string }> = [
 
 const stageIndex = (s: Stage): number => STAGES.findIndex((x) => x.id === s);
 
-export function TopBar({ project, projectPath, onProjectPath, onRegister, stage, modelLabel, gateScore, onOpenModal, panels, onTogglePanel }: Props) {
+export function TopBar({ project, projectPath, onProjectPath, onRegister, stage, modelLabel, gateScore, onOpenModal, panels, onTogglePanel, view, onView }: Props) {
   const current = stageIndex(stage);
 
   return (
@@ -126,6 +129,23 @@ export function TopBar({ project, projectPath, onProjectPath, onRegister, stage,
         </button>
 
         <div className="h-3 w-px bg-zinc-800" />
+
+        <div className="flex items-center space-x-0.5 bg-zinc-900/90 hairline p-0.5 rounded">
+          <button
+            onClick={() => onView('conductor')}
+            className={`p-1 rounded transition ${view === 'conductor' ? 'bg-zinc-800 text-white' : 'text-zinc-500'} hover:bg-zinc-800`}
+            title="Conductor"
+          >
+            <LayoutDashboard className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => onView('vault')}
+            className={`p-1 rounded transition ${view === 'vault' ? 'bg-purple-900/50 text-purple-200' : 'text-zinc-500'} hover:bg-zinc-800`}
+            title="Vault / Graphiti"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
 
         <div className="flex items-center space-x-0.5 bg-zinc-900/90 hairline p-0.5 rounded">
           {([

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatMessage, ExecutionPlan, Project, QaReport, QualityGateResult, RoleBinding, StreamEvent } from '@epsilon/contracts';
 import { api, buildStreamUrl, chatStream, type Meta } from './lib/api.js';
-import { TopBar, type PanelKey, type Stage } from './components/TopBar.js';
+import { TopBar, type AppView, type PanelKey, type Stage } from './components/TopBar.js';
 import { ArchitectChat } from './components/ArchitectChat.js';
 import { PlanViewer } from './components/PlanViewer.js';
 import { LiveExecution } from './components/LiveExecution.js';
@@ -11,6 +11,7 @@ import { GateModal } from './components/GateModal.js';
 import { SpecModal } from './components/SpecModal.js';
 import { CommandPalette, type CommandAction } from './components/CommandPalette.js';
 import { QaInbox } from './components/QaInbox.js';
+import { VaultView } from './components/VaultView.js';
 
 type ModalKind = 'models' | 'gate' | 'cmd' | 'spec' | null;
 
@@ -36,6 +37,7 @@ export default function App() {
   const [modelOptions, setModelOptions] = useState<string[]>([]);
 
   const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ chat: true, plan: true, stream: true });
+  const [view, setView] = useState<AppView>('conductor');
   const [modal, setModal] = useState<ModalKind>(null);
 
   const esRef = useRef<EventSource | null>(null);
@@ -221,6 +223,8 @@ export default function App() {
         onOpenModal={(m) => setModal(m)}
         panels={panels}
         onTogglePanel={(p) => setPanels((prev) => ({ ...prev, [p]: !prev[p] }))}
+        view={view}
+        onView={setView}
       />
 
       {error && (
@@ -232,8 +236,12 @@ export default function App() {
           Registra un proyecto (arriba a la izquierda) para comenzar.
         </div>
       ) : (
-        <main className="flex-1 relative flex overflow-hidden divide-x divide-zinc-800/60 bg-brand-black">
-          {panels.chat && (
+        <main className="flex-1 relative overflow-hidden bg-brand-black">
+          {view === 'vault' ? (
+            <VaultView projectId={project.id} />
+          ) : (
+            <div className="flex h-full divide-x divide-zinc-800/60">
+              {panels.chat && (
             <div className="panel-transition w-[30%] min-w-[280px] flex flex-col h-full shrink-0">
               <ArchitectChat
                 messages={messages}
@@ -278,6 +286,8 @@ export default function App() {
                   />
                 </div>
               </div>
+            </div>
+          )}
             </div>
           )}
         </main>

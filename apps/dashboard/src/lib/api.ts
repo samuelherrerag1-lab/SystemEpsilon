@@ -8,6 +8,7 @@ import type {
   QualityGateResult,
   RoleBinding,
   StreamEvent,
+  VaultGraph,
 } from '@epsilon/contracts';
 
 const BASE = '/api';
@@ -68,6 +69,7 @@ export const api = {
   setRole: (role: string, body: { providerId: string; modelId: string; agent?: string }) =>
     req<RoleBinding>(`/roles/${role}`, { method: 'PUT', body: JSON.stringify(body) }),
   getModels: () => req<{ providers: Array<{ id: string; label: string; models: Array<{ modelId: string }> }> }>('/models'),
+  getVault: (projectId?: string) => req<VaultGraph>(`/vault/graph${projectId ? `?projectId=${projectId}` : ''}`),
 };
 
 export function buildStreamUrl(runId: string): string {

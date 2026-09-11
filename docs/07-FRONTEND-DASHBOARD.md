@@ -36,8 +36,11 @@ components/
 ├── GateModal.tsx         # desglose de compuerta (score + dimensiones + hallazgos)
 ├── SpecModal.tsx         # especificación completa
 ├── CommandPalette.tsx    # ⌘K / Ctrl+K de acciones
+├── VaultView.tsx         # grafo de conocimiento (Obsidian/Graphiti) en canvas
 └── StatusBar.tsx         # OpenCode · Hades · Postgres
 ```
+
+Además, la topbar conmuta entre **Conductor** (3 paneles) y **Vault** (grafo). Ver [22 — Vault & Graphiti](22-VAULT-Y-GRAPHITI.md).
 
 ## 4. Gestión de estado
 

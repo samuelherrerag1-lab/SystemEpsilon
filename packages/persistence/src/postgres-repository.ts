@@ -140,6 +140,26 @@ export class PostgresRepository implements EpsilonRepository {
       : null;
   }
 
+  async listSpecs(projectId?: string): Promise<TechnicalSpec[]> {
+    const rows = projectId
+      ? await this.db.select().from(s.specs).where(eq(s.specs.projectId, projectId))
+      : await this.db.select().from(s.specs);
+    return rows.map((row) => ({
+      id: row.id,
+      sessionId: row.sessionId,
+      projectId: row.projectId,
+      title: row.title,
+      problem: row.problem,
+      acceptanceCriteria: row.acceptance as TechnicalSpec['acceptanceCriteria'],
+      dataContracts: row.dataContracts as TechnicalSpec['dataContracts'],
+      edgeCases: row.edgeCases,
+      outOfScope: row.outOfScope,
+      openQuestions: row.openQuestions,
+      rawMarkdown: row.rawMarkdown,
+      createdAt: iso(row.createdAt),
+    }));
+  }
+
   async savePlan(plan: ExecutionPlan): Promise<ExecutionPlan> {
     const values = {
       id: plan.id,
@@ -192,6 +212,25 @@ export class PostgresRepository implements EpsilonRepository {
       : null;
   }
 
+  async listPlans(projectId?: string): Promise<ExecutionPlan[]> {
+    const rows = projectId
+      ? await this.db.select().from(s.plans).where(eq(s.plans.projectId, projectId))
+      : await this.db.select().from(s.plans);
+    return rows.map((row) => ({
+      id: row.id,
+      specId: row.specId,
+      projectId: row.projectId,
+      summary: row.summary,
+      risks: row.risks,
+      steps: row.steps as ExecutionPlan['steps'],
+      rawMarkdown: row.rawMarkdown,
+      generatedBy: row.generatedBy,
+      editedByUser: row.editedByUser,
+      approvedByUser: row.approvedByUser,
+      generatedAt: iso(row.createdAt),
+    }));
+  }
+
   async saveRun(run: AgentRun): Promise<AgentRun> {
     const values = {
       runId: run.runId,
@@ -231,6 +270,26 @@ export class PostgresRepository implements EpsilonRepository {
           finishedAt: row.finishedAt ? iso(row.finishedAt) : undefined,
         }
       : null;
+  }
+
+  async listRuns(projectId?: string): Promise<AgentRun[]> {
+    const rows = projectId
+      ? await this.db.select().from(s.agentRuns).where(eq(s.agentRuns.projectId, projectId))
+      : await this.db.select().from(s.agentRuns);
+    return rows.map((row) => ({
+      runId: row.runId,
+      kind: row.kind as AgentRun['kind'],
+      projectId: row.projectId,
+      planId: row.planId ?? undefined,
+      agent: row.agent,
+      model: row.model ?? undefined,
+      sessionId: row.sessionId ?? undefined,
+      phase: row.phase as AgentRun['phase'],
+      isolation: row.isolation as AgentRun['isolation'],
+      modifiedFiles: row.modifiedFiles,
+      startedAt: iso(row.startedAt),
+      finishedAt: row.finishedAt ? iso(row.finishedAt) : undefined,
+    }));
   }
 
   async saveGate(gate: QualityGateResult): Promise<QualityGateResult> {

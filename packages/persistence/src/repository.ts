@@ -29,12 +29,15 @@ export interface EpsilonRepository {
 
   saveSpec(spec: TechnicalSpec): Promise<TechnicalSpec>;
   getSpec(id: string): Promise<TechnicalSpec | null>;
+  listSpecs(projectId?: string): Promise<TechnicalSpec[]>;
 
   savePlan(plan: ExecutionPlan): Promise<ExecutionPlan>;
   getPlan(id: string): Promise<ExecutionPlan | null>;
+  listPlans(projectId?: string): Promise<ExecutionPlan[]>;
 
   saveRun(run: AgentRun): Promise<AgentRun>;
   getRun(runId: string): Promise<AgentRun | null>;
+  listRuns(projectId?: string): Promise<AgentRun[]>;
 
   saveGate(gate: QualityGateResult): Promise<QualityGateResult>;
   getGate(buildRunId: string): Promise<QualityGateResult | null>;

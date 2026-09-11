@@ -369,3 +369,44 @@ export const QaIntakeRequestSchema = z.object({
   summary: z.string().default(''),
 });
 export type QaIntakeRequest = z.infer<typeof QaIntakeRequestSchema>;
+
+// ── Vault / Graphiti (grafo de conocimiento) ─────────────────────────
+
+export const VaultNodeTypeSchema = z.enum([
+  'project',
+  'session',
+  'spec',
+  'plan',
+  'step',
+  'run',
+  'gate',
+  'qa',
+  'file',
+  'decision',
+]);
+export type VaultNodeType = z.infer<typeof VaultNodeTypeSchema>;
+
+export const VaultNodeSchema = z.object({
+  id: z.string(),
+  type: VaultNodeTypeSchema,
+  label: z.string(),
+  subtitle: z.string().default(''),
+  tags: z.array(z.string()).default([]),
+  meta: z.record(z.string(), z.unknown()).default({}),
+});
+export type VaultNode = z.infer<typeof VaultNodeSchema>;
+
+export const VaultEdgeSchema = z.object({
+  id: z.string(),
+  from: z.string(),
+  to: z.string(),
+  label: z.string().default(''),
+});
+export type VaultEdge = z.infer<typeof VaultEdgeSchema>;
+
+export const VaultGraphSchema = z.object({
+  nodes: z.array(VaultNodeSchema),
+  edges: z.array(VaultEdgeSchema),
+  generatedAt: z.string(),
+});
+export type VaultGraph = z.infer<typeof VaultGraphSchema>;

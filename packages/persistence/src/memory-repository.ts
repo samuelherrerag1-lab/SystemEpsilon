@@ -65,6 +65,10 @@ export class MemoryRepository implements EpsilonRepository {
   async getSpec(id: string): Promise<TechnicalSpec | null> {
     return this.specs.get(id) ?? null;
   }
+  async listSpecs(projectId?: string): Promise<TechnicalSpec[]> {
+    const all = [...this.specs.values()];
+    return projectId ? all.filter((s) => s.projectId === projectId) : all;
+  }
 
   async savePlan(plan: ExecutionPlan): Promise<ExecutionPlan> {
     this.plans.set(plan.id, plan);
@@ -73,6 +77,10 @@ export class MemoryRepository implements EpsilonRepository {
   async getPlan(id: string): Promise<ExecutionPlan | null> {
     return this.plans.get(id) ?? null;
   }
+  async listPlans(projectId?: string): Promise<ExecutionPlan[]> {
+    const all = [...this.plans.values()];
+    return projectId ? all.filter((p) => p.projectId === projectId) : all;
+  }
 
   async saveRun(run: AgentRun): Promise<AgentRun> {
     this.runs.set(run.runId, run);
@@ -80,6 +88,10 @@ export class MemoryRepository implements EpsilonRepository {
   }
   async getRun(runId: string): Promise<AgentRun | null> {
     return this.runs.get(runId) ?? null;
+  }
+  async listRuns(projectId?: string): Promise<AgentRun[]> {
+    const all = [...this.runs.values()];
+    return projectId ? all.filter((r) => r.projectId === projectId) : all;
   }
 
   async saveGate(gate: QualityGateResult): Promise<QualityGateResult> {
