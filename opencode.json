@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "epsilon-architect",
+  "skills": {
+    "paths": [".opencode/skills"]
+  },
+  "permission": {
+    "skill": {
+      "*": "allow"
+    }
+  }
+}

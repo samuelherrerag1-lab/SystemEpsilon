@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build
+dist/
+build/
+out/
+coverage/
+*.tsbuildinfo
+
+# env & secrets (Ley 1: Epsilon es keyless; jamás commitear .env)
+.env
+.env.*
+!.env.example
+
+# SystemEpsilon runtime artifacts
+.epsilon/
+.turbo/
+.vite/
+
+# logs & os
+*.log
+.DS_Store
+Thumbs.db

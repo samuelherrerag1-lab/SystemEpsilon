@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@epsilon/contracts": ["packages/contracts/src/index.ts"],
+      "@epsilon/domain": ["packages/domain/src/index.ts"],
+      "@epsilon/opencode": ["packages/opencode/src/index.ts"],
+      "@epsilon/isolation": ["packages/isolation/src/index.ts"],
+      "@epsilon/hades": ["packages/hades/src/index.ts"],
+      "@epsilon/persistence": ["packages/persistence/src/index.ts"]
+    }
+  },
+  "include": [
+    "packages/*/src/**/*.ts",
+    "apps/api-server/src/**/*.ts",
+    "apps/dashboard/src/**/*.ts",
+    "apps/dashboard/src/**/*.tsx",
+    "scripts/**/*.ts"
+  ],
+  "exclude": ["node_modules", "**/dist/**"]
+}

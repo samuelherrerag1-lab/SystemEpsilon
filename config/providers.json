@@ -1,0 +1,15 @@
+{
+  "providers": [
+    {
+      "id": "opencode",
+      "label": "OpenCode (Zen / Go / TokenRouter)",
+      "tier": "free",
+      "enabled": true
+    }
+  ],
+  "roles": [
+    { "role": "architect", "providerId": "opencode", "modelId": "", "agent": "epsilon-architect" },
+    { "role": "planner", "providerId": "opencode", "modelId": "", "agent": "epsilon-planner" },
+    { "role": "builder", "providerId": "opencode", "modelId": "", "agent": "epsilon-builder" }
+  ]
+}
